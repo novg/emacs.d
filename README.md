@@ -12,7 +12,8 @@ Emacs
 ├── Magit -> host Git / GPG / SSH
 ├── Eglot -> host csharp-ls
 ├── Codex -> host codex -> mise Codex
-└── Claude Code -> host Claude CLI
+├── Claude Code -> host Claude CLI
+└── Antigravity (agent-shell) -> agy-proxy acp -> mise agy
 
 Docker
 └── db / adminneo / saa / saa-front
@@ -177,6 +178,12 @@ command -v claude-agent-acp codex-acp
 ```
 
 Перезапусти Emacs. Открой файл проекта и вызови `M-x agent-shell`, затем выбери Claude или Codex. `C-u M-x agent-shell` создаёт новую сессию. Проверь, что оба адаптера доступны через `M-: (executable-find "claude-agent-acp")` и аналогично для `codex-acp`. При необходимости настрой аутентификацию согласно [документации agent-shell](https://github.com/xenodium/agent-shell); доступ по подписке и возможные расходы зависят от провайдера и адаптера.
+
+### Antigravity (ACP)
+
+Antigravity CLI 1.5.20 поддерживает нативный сервер `agy acp`. Установи CLI через mise и проверь `agy --version`. Конфигурация Emacs использует локальный исполняемый скрипт `~/.local/bin/agy-proxy`, который должен передавать аргументы CLI без изменений. Настрой его локально с нужными сетевыми параметрами; глобальное окружение Emacs не меняется. Проверь `agy-proxy --version` и обычную интерактивную сессию вне Emacs.
+
+Открой файл тестового проекта, вызови `C-c a` и выбери Antigravity. При ошибке запуска проверь `M-: (file-executable-p "~/.local/bin/agy-proxy")` и значение `agent-shell-antigravity-acp-command`. Обнови agent-shell, если Antigravity отсутствует в списке. Отдельный ACP-адаптер не требуется. Проверяй доступ к рабочим данным согласно разрешениям организации.
 
 Для сравнения с существующими клиентами проверь получение задачи, вызов скиллов, планирование, редактирование, подтверждение действий и просмотр diff в Magit. Не запускай одновременно пишущих агентов в одном рабочем дереве.
 
