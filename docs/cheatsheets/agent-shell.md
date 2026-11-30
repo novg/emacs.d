@@ -1,6 +1,6 @@
 # Agent-shell — памятка на каждый день
 
-Для нашей конфигурации `novg/emacs.d` (Emacs 30+, Claude Code, Codex, Magit).
+Для нашей конфигурации `novg/emacs.d` (Emacs 30+, Claude Code, Codex, Antigravity, Magit).
 
 ## 1. Основные клавиши
 
@@ -20,7 +20,7 @@
 
 ## 2. Рабочее пространство
 
-Открой файл нужного проекта, затем `C-c a` и выбери Claude или Codex.
+Открой файл нужного проекта, затем `C-c a` и выбери Claude, Codex или Antigravity. Antigravity запускается через локальный `~/.local/bin/agy-proxy acp`; проверь `agy-proxy --version`, если запуск не удался.
 
 | Клавиши | Действие |
 |---|---|
