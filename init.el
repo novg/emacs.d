@@ -496,6 +496,11 @@
   :commands (agent-shell)
   :bind ("C-c a" . agent-shell))
 
+;; Use the local proxy wrapper only for Antigravity ACP.
+(with-eval-after-load 'agent-shell-antigravity
+  (setq agent-shell-antigravity-acp-command
+        (list (expand-file-name "~/.local/bin/agy-proxy") "acp")))
+
 ;;;; Local documentation
 
 (defun my/open-cheatsheet ()
