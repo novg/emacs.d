@@ -12,3 +12,5 @@ url/
 .agent-shell/
 agent/
 node_modules/
+/eshell/
+ielm-history.eld

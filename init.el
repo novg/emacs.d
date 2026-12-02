@@ -52,7 +52,8 @@
 (setq inhibit-startup-screen t) ;; disable startup screen
 ;; (setq frame-title-format "GNU Emacs: %b")
 ;; (setq ring-bell-function 'ignore)
-;; (setq-default indent-tabs-mode nil) ;; use spaces, not tabs, for indentation
+(setq-default indent-tabs-mode nil
+	      tab-width 4) ;; use spaces, not tabs, for indentation
 
 (defalias 'yes-or-no-p 'y-or-n-p)
 
@@ -61,6 +62,7 @@
       scroll-conservatively 10000)
 
 ;;;; show line numbers
+;; (global-display-line-numbers-mode)
 (setq display-line-numbers-type 'relative)
 (add-hook 'prog-mode-hook #'display-line-numbers-mode)
 (column-number-mode)
