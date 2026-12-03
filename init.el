@@ -14,6 +14,7 @@
 (require 'init-navigation)
 (require 'init-editing)
 (require 'init-git)
+(require 'init-blame)
 (require 'init-terminal)
 (require 'init-lsp)
 (require 'init-agents)

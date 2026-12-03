@@ -41,6 +41,7 @@ Toolchain и инфраструктуру предоставляет `novg/alma-
 | `config/init-navigation.el` | Avy, Expand Region, Ace Window, Wgrep |
 | `config/init-editing.el` | Редактирование и рабочие пространства |
 | `config/init-git.el` | Magit |
+| `config/init-blame.el` | Git Blame и ссылки в коммитах |
 | `config/init-terminal.el` | Eat |
 | `config/init-lsp.el` | C# и Eglot |
 | `config/init-agents.el` | Codex, Claude и Agent Shell |
@@ -221,6 +222,11 @@ Auto Revert обновляет неизменённые в Emacs файловы�
 
 `C-x g` открывает Magit. Git, SSH и GPG полностью host-native, поэтому подписанные commits и
 credentials используют обычную конфигурацию пользователя без forwarding в контейнер.
+
+
+## Git Blame
+
+Blamer показывает автора, давность и сообщение коммита текущей строки после 500 мс бездействия. Наведение показывает метаданные; левая кнопка мыши на аннотации открывает окно с полным сообщением коммита и обычными ссылками HTTP(S), правая — коммит в Magit. `M-x blamer-mode` переключает режим в текущем буфере, `M-x global-blamer-mode` — глобально. Ссылки доступны только если они присутствуют в локальном сообщении коммита. GitLab API и Tracker API не используются.
 
 ## Philosophy
 
