@@ -23,6 +23,31 @@ Docker
 Toolchain и инфраструктуру предоставляет `novg/alma-dev`. Этот репозиторий отвечает только
 за Emacs.
 
+## Структура конфигурации
+
+`init.el` загружает модули из `config/` в исходном порядке инициализации.
+Настройки и сочетания клавиш находятся рядом с соответствующими пакетами.
+
+| Модуль | Назначение |
+| --- | --- |
+| `config/init-core.el` | Окружение хоста, базовые настройки, кеш, package.el и custom.el |
+| `config/init-completion.el` | Completion и поиск |
+| `config/init-ui.el` | Темы и иконки |
+| `config/init-dired.el` | Dired и Git-статусы |
+| `config/init-modeline.el` | Doom Modeline и ветка Git |
+| `config/init-help.el` | Which-key и Helpful |
+| `config/init-diff-hl.el` | Diff-hl и интеграция с Magit |
+| `config/init-markdown.el` | Markdown и mpls |
+| `config/init-navigation.el` | Avy, Expand Region, Ace Window, Wgrep |
+| `config/init-editing.el` | Редактирование и рабочие пространства |
+| `config/init-git.el` | Magit |
+| `config/init-terminal.el` | Eat |
+| `config/init-lsp.el` | C# и Eglot |
+| `config/init-agents.el` | Codex, Claude и Agent Shell |
+| `config/init-docs.el` | Памятки |
+
+При добавлении модуля зарегистрируй его через `require` в `init.el` и заверши файл соответствующим `provide`. Не меняй порядок загрузки без проверки зависимостей.
+
 ## Requirements
 
 - Emacs 30+;
