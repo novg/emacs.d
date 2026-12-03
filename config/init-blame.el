@@ -8,61 +8,18 @@
        (string-match-p (rx string-start (repeat 7 64 hex-digit) string-end) hash)
        (not (string-match-p (rx string-start (+ "0") string-end) hash))))
 
-(defun my/blame-tooltip-field (label value)
-  "Format a left-aligned LABEL and VALUE for the blame tooltip."
-  (concat (propertize (format "%-8s" label) 'face 'font-lock-keyword-face)
-          value))
-
-(defun my/blame-tooltip-box (text)
-  "Surround TEXT with a theme-aware text border and padding.
-Preserve existing faces and measure display columns, not characters."
-  (let* ((lines (split-string text "\n" nil))
-         (width (apply #'max 0 (mapcar #'string-width lines)))
-         (padding 2)
-         (edge (lambda (s) (propertize s 'face 'shadow)))
-         (horizontal (make-string (+ width (* 2 padding)) ?─))
-         (empty (make-string (+ width (* 2 padding)) 32)))
-    (mapconcat
-     #'identity
-     (append
-      (list (funcall edge (concat "┌" horizontal "┐"))
-            (concat (funcall edge "│") empty (funcall edge "│")))
-      (mapcar (lambda (line)
-                (concat (funcall edge "│")
-                        (make-string padding 32)
-                        line
-                        (make-string (+ padding (- width (string-width line))) 32)
-                        (funcall edge "│")))
-              lines)
-      (list (concat (funcall edge "│") empty (funcall edge "│"))
-            (funcall edge (concat "└" horizontal "┘"))))
-     "\n")))
-
-(defun my/blame-tooltip-content (info)
-  "Format an aligned, theme-aware commit tooltip."
-  (let ((author (or (plist-get info :raw-commit-author)
+(defun my/blame-tooltip (info)
+  "Show a compact native tooltip with commit metadata."
+  (let ((hash (plist-get info :commit-hash))
+        (author (or (plist-get info :raw-commit-author)
                     (plist-get info :commit-author) ""))
         (date (or (plist-get info :commit-date) ""))
         (time (or (plist-get info :commit-time) ""))
-        (hash (or (plist-get info :commit-hash) ""))
         (subject (or (plist-get info :commit-message) "")))
     (if (my/blame-committed-p hash)
-        (concat
-         (my/blame-tooltip-field "hash:" hash)
-         "\n"
-         (my/blame-tooltip-field "author:" author)
-         "\n"
-         (my/blame-tooltip-field "date:" (format "%s %s" date time))
-         "\n\n"
-         (propertize subject 'face '(font-lock-string-face italic))
-         "\n\n"
-         (propertize "Mouse-1 / C-c g m — Open in Magit" 'face 'shadow))
-      (concat (my/blame-tooltip-field "author:" author)
-              "\n" (if (string= subject "") "Not committed yet" subject)))))
-
-(defun my/blame-tooltip (info)
-  "Show the formatted blame tooltip with a text border."
-  (my/blame-tooltip-box (my/blame-tooltip-content info)))
+        (format "hash:    %s\nauthor:  %s\ndate:    %s %s\n\n%s\n\nC-c g i — Details\nMouse-1 / C-c g m — Open in Magit"
+                hash author date time subject)
+      "Not committed yet")))
 
 (defun my/blame-show-magit (info)
   "Open the blamed commit INFO in Magit."
@@ -103,6 +60,7 @@ Preserve existing faces and measure display columns, not characters."
 (defvar my/blame-command-map
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "b") #'blamer-mode)
+    (define-key map (kbd "i") #'blamer-show-commit-info)
     (define-key map (kbd "m") #'my/blame-line-magit)
     map)
   "Keymap for current-line Git blame commands.")
