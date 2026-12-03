@@ -187,7 +187,7 @@
   (mouse-set-point event)
   (if (button-at (point))
       (push-button (point))
-    (goto-address-at-point))))
+    (goto-address-at-point)))
 
 (use-package blamer
   :ensure t
