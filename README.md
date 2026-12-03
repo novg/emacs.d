@@ -159,6 +159,7 @@ mpls поддерживает Mermaid внутри документа, подс�
 - [C# — Eglot, Corfu, Cape](docs/cheatsheets/csharp.md)
 - [Окна, буферы и вкладки](docs/cheatsheets/windows.md)
 - [Повседневная работа — Dired, справка и оформление](docs/cheatsheets/daily.md)
+- [Markdown — редактирование, оглавление и предпросмотр](docs/cheatsheets/markdown.md)
 
 Рекомендуемый порядок обучения: navigation → windows → editing → csharp → daily. Памятки agent-shell и magit описывают основной цикл агентной разработки.
 
