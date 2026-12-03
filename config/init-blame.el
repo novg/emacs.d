@@ -8,8 +8,13 @@
        (string-match-p (rx string-start (repeat 7 64 hex-digit) string-end) hash)
        (not (string-match-p (rx string-start (+ "0") string-end) hash))))
 
+(defun my/blame-tooltip-field (label value)
+  "Format a left-aligned LABEL and VALUE for the blame tooltip."
+  (concat (propertize (format "%-8s" label) 'face 'font-lock-keyword-face)
+          value))
+
 (defun my/blame-tooltip (info)
-  "Format a minimal tooltip using theme-aware faces."
+  "Format an aligned, theme-aware commit tooltip."
   (let ((author (or (plist-get info :raw-commit-author)
                     (plist-get info :commit-author) ""))
         (date (or (plist-get info :commit-date) ""))
@@ -18,15 +23,16 @@
         (subject (or (plist-get info :commit-message) "")))
     (if (my/blame-committed-p hash)
         (concat
-         (propertize author 'face 'bold)
+         (my/blame-tooltip-field "hash:" hash)
          "\n"
-         (propertize (format "%s  ·  %s %s" hash date time)
-                     'face 'shadow)
+         (my/blame-tooltip-field "author:" author)
+         "\n"
+         (my/blame-tooltip-field "date:" (format "%s %s" date time))
          "\n\n"
-         subject
+         (propertize subject 'face '(font-lock-string-face italic))
          "\n\n"
          (propertize "Mouse-1 / C-c g m — Open in Magit" 'face 'shadow))
-      (concat (propertize author 'face 'bold)
+      (concat (my/blame-tooltip-field "author:" author)
               "\n" (if (string= subject "") "Not committed yet" subject)))))
 
 (defun my/blame-show-magit (info)
