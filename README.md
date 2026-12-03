@@ -101,6 +101,9 @@ GUI Emacs сам добавляет mise shims и `~/.local/bin` в `exec-path`,
 | C-c x | Codex |
 | C-c C-' | Claude Code |
 | C-x g | Magit |
+| C-x C-j | Dired: каталог текущего файла |
+| C-c g b | Переключить Git Blame |
+| C-c g m | Коммит текущей строки в Magit |
 
 Orderless позволяет вводить несколько частей имени через пробел в произвольном порядке.
 Проверка после обновления: запусти Emacs, открой C# файл, проверь completion Eglot,
@@ -158,6 +161,8 @@ mpls поддерживает Mermaid внутри документа, подс�
 - [Редактирование и рабочие пространства](docs/cheatsheets/editing.md)
 - [Навигация и поиск — Vertico, Consult, Orderless, Embark](docs/cheatsheets/navigation.md)
 - [C# — Eglot, Corfu, Cape](docs/cheatsheets/csharp.md)
+- [Markdown — редактирование и предпросмотр](docs/cheatsheets/markdown.md)
+- [Терминал, сборка и тестирование](docs/cheatsheets/terminal.md)
 - [Окна, буферы и вкладки](docs/cheatsheets/windows.md)
 - [Повседневная работа — Dired, справка и оформление](docs/cheatsheets/daily.md)
 - [Markdown — редактирование, оглавление и предпросмотр](docs/cheatsheets/markdown.md)
