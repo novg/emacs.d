@@ -365,7 +365,7 @@
                                     "rev-parse" "--short" "HEAD"))
             (concat "HEAD@" (string-trim (buffer-string))))))))))
 
-(defun my/modeline-refresh-git-branches ()
+(defun my/modeline-refresh-git-branches (&rest _)
   "Refresh cached repository branches for visible buffers."
   (let ((cache (make-hash-table :test #'equal)))
     (dolist (window (window-list-1 nil 'no-minibuf 'visible))
@@ -419,6 +419,16 @@
     '(compilation misc-info battery irc mu4e gnus github debug minor-modes
       buffer-encoding major-mode process my/git-branch time))
   (doom-modeline-mode 1)
+  ;; Refresh on window/buffer changes, without waiting for the timer.
+  (add-hook 'window-buffer-change-functions
+            #'my/modeline-refresh-git-branches)
+  (add-hook 'window-selection-change-functions
+            #'my/modeline-refresh-git-branches)
+  (with-eval-after-load 'magit
+    (add-hook 'magit-post-refresh-hook
+              #'my/modeline-refresh-git-branches))
+  (my/modeline-refresh-git-branches)
+  ;; Keep polling for Git operations performed outside Emacs.
   (unless (timerp my/modeline-git-branch-timer)
     (setq my/modeline-git-branch-timer
           (run-with-timer 0 3 #'my/modeline-refresh-git-branches))))
