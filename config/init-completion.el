@@ -17,7 +17,17 @@
 
 (use-package vertico
   :ensure t
-  :init (vertico-mode 1))
+  :init (vertico-mode 1)
+  :config
+  ;; PGTK input events can interrupt the first candidate computation.
+  ;; Keep later updates interruptible, including large project searches.
+  (defun my/vertico-initial-update (orig &optional interruptible)
+    "Ensure the initial Vertico computation completes on PGTK."
+    (funcall orig
+             (unless (and (eq window-system 'pgtk)
+                          (not (consp vertico--input)))
+               interruptible)))
+  (advice-add 'vertico--update :around #'my/vertico-initial-update))
 
 (use-package orderless
   :ensure t

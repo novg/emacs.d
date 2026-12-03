@@ -39,11 +39,7 @@
         (setenv "NODE_PATH" node-path))
     (error nil)))
 
-;;;; 
-(setq frame-resize-pixelwise t)
-(when window-system
-  (set-frame-size (selected-frame) 160 35))
-
+;;;; Editor appearance
 (when (display-graphic-p)
   (tool-bar-mode 0) ;; disable tool bar
   (menu-bar-mode 0) ;; disable menu bar
