@@ -9,14 +9,25 @@
        (not (string-match-p (rx string-start (+ "0") string-end) hash))))
 
 (defun my/blame-tooltip (info)
-  "Show a short tooltip; click to inspect the commit in Magit."
-  (format "%s\n%s %s\n%s\n%s\n\nMouse-1: Magit; C-c g m: Magit"
-          (or (plist-get info :raw-commit-author)
-              (plist-get info :commit-author) "")
-          (or (plist-get info :commit-date) "")
-          (or (plist-get info :commit-time) "")
-          (or (plist-get info :commit-hash) "")
-          (or (plist-get info :commit-message) "")))
+  "Format a minimal tooltip using theme-aware faces."
+  (let ((author (or (plist-get info :raw-commit-author)
+                    (plist-get info :commit-author) ""))
+        (date (or (plist-get info :commit-date) ""))
+        (time (or (plist-get info :commit-time) ""))
+        (hash (or (plist-get info :commit-hash) ""))
+        (subject (or (plist-get info :commit-message) "")))
+    (if (my/blame-committed-p hash)
+        (concat
+         (propertize author 'face 'bold)
+         "\n"
+         (propertize (format "%s  ·  %s %s" hash date time)
+                     'face 'shadow)
+         "\n\n"
+         subject
+         "\n\n"
+         (propertize "Mouse-1 / C-c g m — Open in Magit" 'face 'shadow))
+      (concat (propertize author 'face 'bold)
+              "\n" (if (string= subject "") "Not committed yet" subject)))))
 
 (defun my/blame-show-magit (info)
   "Open the blamed commit INFO in Magit."
