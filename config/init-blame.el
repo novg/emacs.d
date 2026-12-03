@@ -12,9 +12,6 @@
 
 (defvar my/blame-popup-frame nil)
 (defvar my/blame-hover-timer nil)
-(defvar my/blame-popup-watch nil)
-(defvar my/blame-popup-origin nil)
-(defvar my/blame-popup-anchor nil)
 
 (defun my/blame-popup-close ()
   "Close the interactive blame popup."
@@ -22,37 +19,9 @@
   (when (timerp my/blame-hover-timer)
     (cancel-timer my/blame-hover-timer))
   (setq my/blame-hover-timer nil)
-  (when (timerp my/blame-popup-watch)
-    (cancel-timer my/blame-popup-watch))
-  (setq my/blame-popup-watch nil)
   (when (frame-live-p my/blame-popup-frame)
     (delete-frame my/blame-popup-frame))
   (setq my/blame-popup-frame nil))
-
-(defun my/blame-popup-check ()
-  "Keep the popup open while the pointer or focus is inside it."
-  (when (frame-live-p my/blame-popup-frame)
-    (let* ((mouse (mouse-pixel-position))
-           (frame (car mouse))
-           (xy (cdr mouse))
-           (x (car xy))
-           (y (cdr xy)))
-      (unless (or (eq frame my/blame-popup-frame)
-                  (eq (selected-frame) my/blame-popup-frame)
-                  ;; Some graphical backends report child-frame coordinates
-                  ;; relative to the parent instead.
-                  (and (eq frame my/blame-popup-origin)
-                       (numberp x) (numberp y)
-                       (let* ((pos (frame-position my/blame-popup-frame))
-                              (left (car pos))
-                              (top (cdr pos)))
-                         (or (and my/blame-popup-anchor
-                                  (<= (abs (- y (cdr my/blame-popup-anchor))) 24))
-                             (and (<= left x (+ left (frame-pixel-width my/blame-popup-frame)))
-                                  (<= top y (+ top (frame-pixel-height my/blame-popup-frame))))))))
-        ;; Do not dismiss on ambiguous pointer reports.
-        (when (and (numberp x) (numberp y))
-          (my/blame-popup-close))))))
 
 (defun my/blame-popup-open (info buffer parent anchor)
   "Show INFO in a child frame near the hovered annotation."
@@ -66,8 +35,6 @@
         (with-current-buffer buffer
           (when-let ((details (my/blame-details-buffer info)))
             (my/blame-popup-close)
-            (setq my/blame-popup-origin parent
-                  my/blame-popup-anchor anchor)
             (let* ((cw (frame-char-width parent))
                    (ch (frame-char-height parent))
                    (width (max 20 (min 90 (- (/ (frame-pixel-width parent) cw) 4))))
@@ -97,9 +64,7 @@
                 (set-window-scroll-bars window nil 'right nil nil)
                 (set-window-start window 1)
                 (set-window-point window (with-current-buffer details (point-min))))
-              (make-frame-visible my/blame-popup-frame)
-              (setq my/blame-popup-watch
-                    (run-with-timer 0.6 0.2 #'my/blame-popup-check)))))
+              (make-frame-visible my/blame-popup-frame))))
       (error (message "Git blame popup: %s" (error-message-string err))))))
 
 (defun my/blame-tooltip (info)
@@ -160,6 +125,9 @@
               (font-lock-ensure)
               (local-set-key (kbd "<mouse-1>") #'my/blame-open-url-at-click)
               (local-set-key (kbd "<escape>") #'my/blame-popup-close)
+              (local-set-key (kbd "q") #'my/blame-popup-close)
+              (insert-text-button "Close popup" 'action (lambda (_) (my/blame-popup-close)) 'follow-link t)
+              (insert "\n")
               (goto-char (point-min)))
             (current-buffer)))))))
 
@@ -172,14 +140,20 @@
                         (inhibit-same-window . t)))
     (message "No committed revision available")))
 
-;; Do not close from pre-command-hook: mouse commands can be dispatched
-;; before the child frame becomes selected. Close on explicit Escape or
-;; pointer departure instead.
+;; Keep the interactive popup open until explicitly dismissed.
+;; Pointer-based dismissal can cause a reopen/close loop on some backends.
 (defun my/blame-popup-escape ()
   (interactive)
   (if (frame-live-p my/blame-popup-frame)
       (my/blame-popup-close)
     (keyboard-escape-quit)))
+
+(defun my/blame-close-on-escape ()
+  "Dismiss the popup when Escape or C-g is pressed in the source frame."
+  (when (and (frame-live-p my/blame-popup-frame)
+             (memq this-command '(keyboard-escape-quit keyboard-quit)))
+    (my/blame-popup-close)))
+(add-hook 'pre-command-hook #'my/blame-close-on-escape)
 
 (defun my/blame-open-url-at-click (event)
   "Open the URL at mouse EVENT in the details buffer."
