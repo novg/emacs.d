@@ -11,17 +11,25 @@
 ;; Use Emacs-rendered tooltips on PGTK (native Wayland).
 (when (eq window-system 'pgtk)
   (require 'tooltip)
+  (require 'color)
   (setq use-system-tooltips nil)
   (defun my/ui-style-tooltips (&rest _)
     "Match native tooltip colors to the active theme."
-    (set-face-attribute 'tooltip nil
-                        :inherit 'default
-                        :background (face-background 'default nil t)
-                        :foreground (face-foreground 'default nil t)
-                        :family (face-attribute 'default :family nil t)
-                        :height 1.0)
-    (setf (alist-get 'internal-border-width tooltip-frame-parameters) 12
-          (alist-get 'border-width tooltip-frame-parameters) 1))
+    (let ((background
+           (color-lighten-name
+            (face-background 'default nil t)
+            (if (eq (frame-parameter nil 'background-mode) 'dark)
+                8 -4))))
+      (set-face-attribute 'tooltip nil
+                          :inherit 'default
+                          :background background
+                          :foreground (face-foreground 'default nil t)
+                          :family (face-attribute 'default :family nil t)
+                          :height 1.0)
+      ;; On PGTK the internal border acts as padding, not an outline.
+      (set-face-attribute 'internal-border nil :background background)
+      (setf (alist-get 'internal-border-width tooltip-frame-parameters) 12
+            (alist-get 'border-width tooltip-frame-parameters) 1)))
   (add-hook 'enable-theme-functions #'my/ui-style-tooltips)
   (add-hook 'disable-theme-functions #'my/ui-style-tooltips)
   (my/ui-style-tooltips))
