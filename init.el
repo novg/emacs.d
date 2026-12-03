@@ -303,7 +303,8 @@
   (mapc #'delete-overlay my/dired-git-status-overlays)
   (setq my/dired-git-status-overlays nil)
   (when (derived-mode-p 'dired-mode)
-    (let ((directory default-directory)
+    (let ((directory (or (locate-dominating-file default-directory ".git")
+                         default-directory))
           (statuses (make-hash-table :test #'equal)))
       (dolist (entry (my/dired-git-status-entries))
         (pcase-let ((`(,status . ,path) entry))
@@ -326,7 +327,23 @@
               (push overlay my/dired-git-status-overlays)))
           (forward-line 1))))))
 
-(add-hook 'dired-after-readin-hook #'my/dired-show-git-status)
+;; Run after other Dired decoration hooks and refresh after local saves.
+(add-hook 'dired-after-readin-hook #'my/dired-show-git-status t)
+(add-hook 'dired-mode-hook #'my/dired-show-git-status t)
+
+(defun my/dired-refresh-git-status-after-save ()
+  "Refresh Git markers in local Dired buffers for the saved file's repository."
+  (when (and buffer-file-name (not (file-remote-p buffer-file-name)))
+    (let ((root (locate-dominating-file buffer-file-name ".git")))
+      (when root
+        (dolist (buffer (buffer-list))
+          (with-current-buffer buffer
+            (when (and (derived-mode-p 'dired-mode)
+                       (not (file-remote-p default-directory))
+                       (equal root (locate-dominating-file default-directory ".git")))
+              (my/dired-show-git-status))))))))
+
+(add-hook 'after-save-hook #'my/dired-refresh-git-status-after-save)
 
 (use-package doom-modeline
   :ensure t
