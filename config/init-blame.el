@@ -13,7 +13,32 @@
   (concat (propertize (format "%-8s" label) 'face 'font-lock-keyword-face)
           value))
 
-(defun my/blame-tooltip (info)
+(defun my/blame-tooltip-box (text)
+  "Surround TEXT with a theme-aware text border and padding.
+Preserve existing faces and measure display columns, not characters."
+  (let* ((lines (split-string text "\n" nil))
+         (width (apply #'max 0 (mapcar #'string-width lines)))
+         (padding 2)
+         (edge (lambda (s) (propertize s 'face 'shadow)))
+         (horizontal (make-string (+ width (* 2 padding)) ?─))
+         (empty (make-string (+ width (* 2 padding)) 32)))
+    (mapconcat
+     #'identity
+     (append
+      (list (funcall edge (concat "┌" horizontal "┐"))
+            (concat (funcall edge "│") empty (funcall edge "│")))
+      (mapcar (lambda (line)
+                (concat (funcall edge "│")
+                        (make-string padding 32)
+                        line
+                        (make-string (+ padding (- width (string-width line))) 32)
+                        (funcall edge "│")))
+              lines)
+      (list (concat (funcall edge "│") empty (funcall edge "│"))
+            (funcall edge (concat "└" horizontal "┘"))))
+     "\n")))
+
+(defun my/blame-tooltip-content (info)
   "Format an aligned, theme-aware commit tooltip."
   (let ((author (or (plist-get info :raw-commit-author)
                     (plist-get info :commit-author) ""))
@@ -34,6 +59,10 @@
          (propertize "Mouse-1 / C-c g m — Open in Magit" 'face 'shadow))
       (concat (my/blame-tooltip-field "author:" author)
               "\n" (if (string= subject "") "Not committed yet" subject)))))
+
+(defun my/blame-tooltip (info)
+  "Show the formatted blame tooltip with a text border."
+  (my/blame-tooltip-box (my/blame-tooltip-content info)))
 
 (defun my/blame-show-magit (info)
   "Open the blamed commit INFO in Magit."
