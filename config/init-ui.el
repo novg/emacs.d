@@ -26,9 +26,13 @@
                         :family (face-attribute 'default :family nil t)
                         :height 1.0
                         :weight 'normal)
-    (setf (alist-get 'internal-border-width tooltip-frame-parameters) 12
-          (alist-get 'border-width tooltip-frame-parameters) 1
-          (alist-get 'border-color tooltip-frame-parameters) border)))
+    (setf (alist-get 'internal-border-width tooltip-frame-parameters) 16
+          (alist-get 'border-width tooltip-frame-parameters) 2
+          (alist-get 'border-color tooltip-frame-parameters) border)
+    ;; Native tooltips may be drawn as a frame with an internal border.
+    ;; Give that border the theme background so it acts as padding.
+    (setf (alist-get 'internal-border-color tooltip-frame-parameters)
+          background)))
 
 (add-hook 'enable-theme-functions #'my/ui-style-tooltips)
 (add-hook 'disable-theme-functions #'my/ui-style-tooltips)
