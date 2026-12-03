@@ -8,6 +8,24 @@
   (unless custom-enabled-themes
     (load-theme 'modus-operandi t)))
 
+;; Use Emacs-rendered tooltips on PGTK (native Wayland).
+(when (eq window-system 'pgtk)
+  (require 'tooltip)
+  (setq use-system-tooltips nil)
+  (defun my/ui-style-tooltips (&rest _)
+    "Match native tooltip colors to the active theme."
+    (set-face-attribute 'tooltip nil
+                        :inherit 'default
+                        :background (face-background 'default nil t)
+                        :foreground (face-foreground 'default nil t)
+                        :family (face-attribute 'default :family nil t)
+                        :height 1.0)
+    (setf (alist-get 'internal-border-width tooltip-frame-parameters) 12
+          (alist-get 'border-width tooltip-frame-parameters) 1))
+  (add-hook 'enable-theme-functions #'my/ui-style-tooltips)
+  (add-hook 'disable-theme-functions #'my/ui-style-tooltips)
+  (my/ui-style-tooltips))
+
 (use-package nerd-icons
   :ensure t)
 

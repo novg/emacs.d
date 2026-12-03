@@ -9,7 +9,7 @@
        (not (string-match-p (rx string-start (+ "0") string-end) hash))))
 
 (defun my/blame-tooltip (info)
-  "Show a compact native tooltip with commit metadata."
+  "Show aligned commit metadata using standard theme faces."
   (let ((hash (plist-get info :commit-hash))
         (author (or (plist-get info :raw-commit-author)
                     (plist-get info :commit-author) ""))
@@ -17,8 +17,14 @@
         (time (or (plist-get info :commit-time) ""))
         (subject (or (plist-get info :commit-message) "")))
     (if (my/blame-committed-p hash)
-        (format "hash:    %s\nauthor:  %s\ndate:    %s %s\n\n%s\n\nC-c g i — Details\nMouse-1 / C-c g m — Open in Magit"
-                hash author date time subject)
+        (concat
+         (propertize "hash:    " 'face 'font-lock-keyword-face) hash "\n"
+         (propertize "author:  " 'face 'font-lock-keyword-face) author "\n"
+         (propertize "date:    " 'face 'font-lock-keyword-face) date " " time
+         "\n\n"
+         (propertize subject 'face '(font-lock-string-face italic))
+         "\n\n"
+         (propertize "Mouse-1 / C-c g m — Open in Magit" 'face 'shadow))
       "Not committed yet")))
 
 (defun my/blame-show-magit (info)
@@ -60,7 +66,6 @@
 (defvar my/blame-command-map
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "b") #'blamer-mode)
-    (define-key map (kbd "i") #'blamer-show-commit-info)
     (define-key map (kbd "m") #'my/blame-line-magit)
     map)
   "Keymap for current-line Git blame commands.")
