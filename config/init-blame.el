@@ -27,6 +27,38 @@
          (propertize "Mouse-1 / C-c g m — Open in Magit" 'face 'shadow))
       "Not committed yet")))
 
+(defun my/blame-fit-annotation (original text)
+  "Fit annotation TEXT to available pixels, retaining its properties."
+  (let ((window (get-buffer-window (current-buffer) t)))
+    (if (not (and (window-live-p window)
+                  (display-graphic-p (window-frame window))))
+        (funcall original text)
+      (with-selected-window window
+        (save-excursion
+          (end-of-line)
+          (let* ((used (car (window-text-pixel-size
+                            window (line-beginning-position) (point))))
+                 (cell (max 1 (frame-char-width (window-frame window))))
+                 (available (- (window-body-width window t) used (* 2 cell))))
+            (cond
+             ((< available (* 8 cell)) "")
+             ((<= (string-pixel-width text) available) text)
+             (t
+              (let ((lo 0) (hi (length text)))
+                (while (< lo hi)
+                  (let ((mid (/ (+ lo hi 1) 2)))
+                    (if (<= (string-pixel-width
+                             (concat (substring text 0 mid) "…"))
+                            available)
+                        (setq lo mid)
+                      (setq hi (1- mid)))))
+                (if (or (= lo 0)
+                        (string-match-p "\\\`[[:space:]]*\\'" (substring text 0 lo)))
+                    ""
+                  (concat (substring text 0 lo)
+                          (apply #'propertize "…"
+                                 (text-properties-at (1- lo) text)))))))))))))
+
 (defun my/blame-show-magit (info)
   "Open the blamed commit INFO in Magit."
   (let ((hash (plist-get info :commit-hash)))
@@ -85,7 +117,8 @@
   (blamer-author-formatter "  %s")
   (blamer-datetime-formatter " (%s)")
   (blamer-commit-formatter " · %s")
-  (blamer-max-commit-message-length 100)
+  (blamer-max-commit-message-length 1000)
+  (blamer-force-truncate-long-line t)
   (blamer-smart-background-p nil)
   (blamer-tooltip-function #'my/blame-tooltip)
   (blamer-show-avatar-p nil)
@@ -94,6 +127,8 @@
   :custom-face
   (blamer-face ((t :inherit shadow :background unspecified :slant italic)))
   :config
+  (advice-add 'blamer--maybe-normalize-truncated-line
+              :around #'my/blame-fit-annotation)
   (global-blamer-mode 1))
 
 (provide 'init-blame)
