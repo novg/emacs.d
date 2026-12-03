@@ -8,7 +8,20 @@
          ("\\.markdown\\'" . markdown-mode))
   :custom
   (markdown-fontify-code-blocks-natively t)
+  (markdown-fontify-whole-heading-line t)
+  (markdown-make-gfm-checkboxes-buttons t)
   (markdown-command "pandoc --from=gfm --to=html5 --standalone --highlight-style=tango"))
+
+;; Install the optional code-block editor dependency ahead of use.
+(use-package edit-indirect
+  :ensure t
+  :defer t)
+
+;; Generate or refresh a document TOC explicitly.
+(use-package markdown-toc
+  :ensure t
+  :commands (markdown-toc-generate-or-refresh-toc
+             markdown-toc-delete-toc))
 
 ;; Start the preview on demand, rather than opening a browser for every .md.
 (with-eval-after-load 'eglot
