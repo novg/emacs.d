@@ -215,6 +215,21 @@
   (when marginalia-mode
     (nerd-icons-completion-marginalia-setup)))
 
+(use-package dired
+  :ensure nil
+  :hook (dired-mode . dired-hide-details-mode)
+  :custom
+  (dired-listing-switches "-alh --group-directories-first")
+  (dired-recursive-copies 'always)
+  (dired-recursive-deletes 'top)
+  (dired-kill-when-opening-new-dired-buffer t)
+  (dired-dwim-target t)
+  (delete-by-moving-to-trash t))
+
+(use-package dired-x
+  :ensure nil
+  :after dired)
+
 (use-package nerd-icons-dired
   :ensure t
   :hook (dired-mode . nerd-icons-dired-mode))
