@@ -353,8 +353,8 @@
   "Return the current Git branch or detached HEAD identifier in DIRECTORY."
   (when (and directory (not (file-remote-p directory))
              (file-directory-p directory) (executable-find "git"))
-    (let ((default-directory directory))
-      (with-temp-buffer
+    (with-temp-buffer
+      (let ((default-directory directory))
         (cond
          ((eq 0 (process-file "git" nil t nil
                               "symbolic-ref" "--quiet" "--short" "HEAD"))
@@ -396,22 +396,32 @@
             (propertize my/modeline-git-branch 'face 'doom-modeline-vcs-default)
             " ")))
 
-(defvar my/modeline-git-branch-format
-  '(:eval (my/modeline-git-branch-display)))
-(put 'my/modeline-git-branch-format 'risky-local-variable t)
-(add-to-list 'global-mode-string 'my/modeline-git-branch-format t)
-
-(unless (timerp my/modeline-git-branch-timer)
-  (setq my/modeline-git-branch-timer
-        (run-with-timer 0 3 #'my/modeline-refresh-git-branches)))
-
 (use-package doom-modeline
   :ensure t
+  :demand t
   :custom
   (doom-modeline-icon (display-graphic-p))
   (doom-modeline-vcs-max-length 50)
-  :init
-  (doom-modeline-mode 1))
+  :config
+  ;; Use a dedicated segment rather than global-mode-string, which may
+  ;; be suppressed by Doom's misc-info formatting.
+  (doom-modeline-def-segment my/git-branch
+    (my/modeline-git-branch-display))
+  (doom-modeline-def-modeline 'main
+    '(eldoc bar window-state workspace-name window-number modals matches follow
+      buffer-info remote-host buffer-position word-count parrot selection-info)
+    '(compilation objed-state misc-info project-name persp-name battery grip
+      irc mu4e gnus github debug repl lsp spell minor-modes input-method
+      indent-info buffer-encoding major-mode process vcs my/git-branch check time))
+  (doom-modeline-def-modeline 'vcs
+    '(bar window-state window-number modals matches buffer-info remote-host
+      buffer-position parrot selection-info)
+    '(compilation misc-info battery irc mu4e gnus github debug minor-modes
+      buffer-encoding major-mode process my/git-branch time))
+  (doom-modeline-mode 1)
+  (unless (timerp my/modeline-git-branch-timer)
+    (setq my/modeline-git-branch-timer
+          (run-with-timer 0 3 #'my/modeline-refresh-git-branches))))
 
 (use-package which-key
   :ensure nil
