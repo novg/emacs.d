@@ -345,6 +345,66 @@
 
 (add-hook 'after-save-hook #'my/dired-refresh-git-status-after-save)
 
+;; Display repository branches even in buffers without a visited file.
+(defvar-local my/modeline-git-branch nil)
+(defvar my/modeline-git-branch-timer nil)
+
+(defun my/modeline-read-git-branch (directory)
+  "Return the current Git branch or detached HEAD identifier in DIRECTORY."
+  (when (and directory (not (file-remote-p directory))
+             (file-directory-p directory) (executable-find "git"))
+    (let ((default-directory directory))
+      (with-temp-buffer
+        (cond
+         ((eq 0 (process-file "git" nil t nil
+                              "symbolic-ref" "--quiet" "--short" "HEAD"))
+          (string-trim (buffer-string)))
+         (t
+          (erase-buffer)
+          (when (eq 0 (process-file "git" nil t nil
+                                    "rev-parse" "--short" "HEAD"))
+            (concat "HEAD@" (string-trim (buffer-string))))))))))
+
+(defun my/modeline-refresh-git-branches ()
+  "Refresh cached repository branches for visible buffers."
+  (let ((cache (make-hash-table :test #'equal)))
+    (dolist (window (window-list-1 nil 'no-minibuf 'visible))
+      (with-current-buffer (window-buffer window)
+        (let* ((directory default-directory)
+               (root (and directory (not (file-remote-p directory))
+                          (locate-dominating-file directory ".git")))
+               (branch (when root
+                         (let ((cached (gethash root cache 'missing)))
+                           (if (eq cached 'missing)
+                               (puthash root (my/modeline-read-git-branch root) cache)
+                             cached)))))
+          (unless (equal branch my/modeline-git-branch)
+            (setq my/modeline-git-branch branch)
+            (force-mode-line-update)))))))
+
+(defun my/modeline-git-branch-display ()
+  "Provide a branch when the standard Doom VCS segment is unavailable."
+  (when (and my/modeline-git-branch
+             (or (derived-mode-p 'magit-mode)
+                 (not (and buffer-file-name
+                           (bound-and-true-p doom-modeline--vcs)))))
+    (concat " "
+            (if (and (display-graphic-p) (fboundp 'nerd-icons-devicon))
+                (nerd-icons-devicon "nf-dev-git_branch" :face 'doom-modeline-info)
+              "Git:")
+            " "
+            (propertize my/modeline-git-branch 'face 'doom-modeline-vcs-default)
+            " ")))
+
+(defvar my/modeline-git-branch-format
+  '(:eval (my/modeline-git-branch-display)))
+(put 'my/modeline-git-branch-format 'risky-local-variable t)
+(add-to-list 'global-mode-string 'my/modeline-git-branch-format t)
+
+(unless (timerp my/modeline-git-branch-timer)
+  (setq my/modeline-git-branch-timer
+        (run-with-timer 0 3 #'my/modeline-refresh-git-branches)))
+
 (use-package doom-modeline
   :ensure t
   :custom
