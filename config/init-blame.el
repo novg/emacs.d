@@ -43,6 +43,7 @@
             (let ((inhibit-read-only t))
               (erase-buffer)
               (special-mode)
+              (use-local-map (copy-keymap (current-local-map)))
               (setq default-directory directory)
               (setq-local truncate-lines nil)
               (visual-line-mode 1)
@@ -55,9 +56,21 @@
                                   (lambda (_) (quit-window))
                                   'follow-link t)
               (insert "\n\n" details)
-              (goto-address-mode 1)
-              (font-lock-ensure)
+              (goto-char (point-min))
+              (while (re-search-forward goto-address-url-regexp nil t)
+                (let ((url (match-string-no-properties 0)))
+                  (when (or (string-prefix-p "https://" url)
+                            (string-prefix-p "http://" url))
+                    (make-text-button
+                     (match-beginning 0) (match-end 0)
+                     'action (lambda (_) (browse-url url))
+                     'follow-link t))))
               (local-set-key (kbd "<escape>") #'quit-window)
+              (local-set-key (kbd "TAB") #'forward-button)
+              (local-set-key (kbd "<backtab>") #'backward-button)
+              (local-set-key (kbd "RET") #'push-button)
+              (local-set-key (kbd "SPC") #'scroll-up-command)
+              (local-set-key (kbd "S-SPC") #'scroll-down-command)
               (goto-char (point-min)))
             (current-buffer)))))))
 
@@ -71,6 +84,51 @@
           (set-window-start window 1)
           (select-window window)))
     (message "No committed revision available")))
+
+(defun my/blame-current-line-info ()
+  "Read the current line's commit from Git, independently of Blamer's timer."
+  (unless (and buffer-file-name (not (file-remote-p buffer-file-name)))
+    (user-error "Open a local Git-tracked file first"))
+  (when (buffer-modified-p)
+    (user-error "Save the buffer before looking up blame"))
+  (let* ((file buffer-file-name)
+         (line (line-number-at-pos nil t))
+         (directory (file-name-directory file))
+         (range (format "%d,%d" line line))
+         (hash
+          (with-temp-buffer
+            (let ((default-directory directory))
+              (when (eq 0 (process-file "git" nil t nil "blame"
+                                         "--line-porcelain" "-L" range
+                                         "--" (file-name-nondirectory file)))
+                (goto-char (point-min))
+                (car (split-string (buffer-substring-no-properties
+                                    (line-beginning-position)
+                                    (line-end-position)))))))))
+    (unless (my/blame-committed-p hash)
+      (user-error "No committed revision for this line"))
+    (list :commit-hash hash)))
+
+(defun my/blame-line-details ()
+  "Show details for the current line."
+  (interactive)
+  (my/blame-show-details (my/blame-current-line-info)))
+
+(defun my/blame-line-magit ()
+  "Show the current line's commit in Magit."
+  (interactive)
+  (my/blame-show-magit (my/blame-current-line-info)))
+
+(defvar my/blame-command-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map (kbd "b") #'blamer-mode)
+    (define-key map (kbd "d") #'my/blame-line-details)
+    (define-key map (kbd "m") #'my/blame-line-magit)
+    map)
+  "Keymap for current-line Git blame commands.")
+(global-set-key (kbd "C-c g") my/blame-command-map)
+(with-eval-after-load 'which-key
+  (which-key-add-key-based-replacements "C-c g" "Git blame"))
 
 (use-package blamer
   :ensure t
