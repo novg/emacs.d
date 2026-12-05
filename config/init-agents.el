@@ -191,6 +191,35 @@
     (advice-add 'agent-shell-permission-transient--heading :around
                 #'my/agent-permission-heading))
 
+  ;; Select the pending request for the selected shell, rather than
+  ;; blocking all other shells behind the first request in the global queue.
+  (defun my/agent-permission-select-current-shell (&rest _)
+    "Prefer a queued permission belonging to the selected shell window."
+    (unless (or (active-minibuffer-window)
+                (transient-active-prefix))
+      (let* ((buffer (window-buffer (selected-window)))
+             (current agent-shell-permission-transient--current)
+             (queue agent-shell-permission-transient--queue))
+        (unless (and (memq current queue)
+                     (eq buffer
+                         (agent-shell-permission-transient--request-shell-buffer
+                          current)))
+          (when-let* ((request
+                       (seq-find
+                        (lambda (item)
+                          (eq buffer
+                              (agent-shell-permission-transient--request-shell-buffer
+                               item)))
+                        queue)))
+            (setq agent-shell-permission-transient--current request))))))
+
+  (dolist (function '(agent-shell-permission-transient-menu
+                      agent-shell-permission-transient--popup-safe-p))
+    (unless (advice-member-p #'my/agent-permission-select-current-shell
+                             function)
+      (advice-add function :before
+                  #'my/agent-permission-select-current-shell)))
+
   (agent-shell-permission-transient-mode 1))
 
 ;; Count queued permissions even when an ACP tool call is already in progress.
