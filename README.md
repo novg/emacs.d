@@ -99,6 +99,7 @@ GUI Emacs сам добавляет mise shims и `~/.local/bin` в `exec-path`,
 | C-h f / v / k / x | Helpful |
 | C-c h | Открыть памятку |
 | C-c a | Agent Shell |
+| C-c A | Agent Shell Manager |
 | C-c x | Codex |
 | C-c C-' | Claude Code |
 | C-x g | Magit |
@@ -211,6 +212,10 @@ command -v claude-agent-acp codex-acp
 ```
 
 Перезапусти Emacs. Открой файл проекта и вызови `M-x agent-shell`, затем выбери Claude или Codex. `C-u M-x agent-shell` создаёт новую сессию. Проверь, что оба адаптера доступны через `M-: (executable-find "claude-agent-acp")` и аналогично для `codex-acp`. При необходимости настрой аутентификацию согласно [документации agent-shell](https://github.com/xenodium/agent-shell); доступ по подписке и возможные расходы зависят от провайдера и адаптера.
+
+### Agent Shell Manager
+
+`C-c A` открывает или закрывает диспетчер сессий в нижней части фрейма. Пакет `agent-shell-manager` устанавливается через `package-vc` с GitHub. Список обновляется автоматически; `RET` переключается на выбранную сессию и скрывает диспетчер. `g` обновляет список, `q` закрывает окно. Подробные команды приведены в памятке Agent Shell.
 
 ### Уведомления Agent Shell
 
