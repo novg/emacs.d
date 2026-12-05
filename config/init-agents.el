@@ -43,7 +43,56 @@
   :bind ("C-c A" . agent-shell-manager-toggle)
   :custom
   (agent-shell-manager-side 'bottom)
-  (agent-shell-manager-transient t))
+  (agent-shell-manager-transient t)
+  :config
+  ;; Manager still reads legacy ACP session fields and passes an obsolete
+  ;; prefix argument to agent-shell.  Keep compatibility fixes local.
+  (defun my/agent-shell-manager-model (original buffer)
+    "Prefer the same model and reasoning level as the Agent Shell header."
+    (or (when (and (buffer-live-p buffer)
+                   (fboundp 'agent-shell-get-model-name))
+          (with-current-buffer buffer
+            (when (bound-and-true-p agent-shell--state)
+              (when-let* ((model (agent-shell-get-model-name agent-shell--state)))
+                (if-let* ((level (and (fboundp 'agent-shell-get-thought-level-name)
+                                     (agent-shell-get-thought-level-name
+                                      agent-shell--state))))
+                    (format "%s (%s)" model level)
+                  model)))))
+        (funcall original buffer)))
+
+  (defun my/agent-shell-manager-mode (original buffer)
+    "Prefer the current ACP mode over legacy session fields."
+    (or (when (and (buffer-live-p buffer)
+                   (fboundp 'agent-shell-get-mode-name))
+          (with-current-buffer buffer
+            (when (bound-and-true-p agent-shell--state)
+              (agent-shell-get-mode-name agent-shell--state))))
+        (funcall original buffer)))
+
+  (defun my/agent-shell-manager-new ()
+    "Create a new session in the selected agent's project."
+    (interactive)
+    (let* ((buffer (tabulated-list-get-id))
+           (directory (if (buffer-live-p buffer)
+                          (buffer-local-value 'default-directory buffer)
+                        default-directory)))
+      (let ((default-directory directory))
+        (agent-shell-new-shell))
+      (if agent-shell-manager-transient
+          (agent-shell-manager--hide-window)
+        (agent-shell-manager-refresh))))
+
+  (unless (advice-member-p #'my/agent-shell-manager-model
+                           'agent-shell-manager--get-model-id)
+    (advice-add 'agent-shell-manager--get-model-id :around
+                #'my/agent-shell-manager-model))
+  (unless (advice-member-p #'my/agent-shell-manager-mode
+                           'agent-shell-manager--get-session-mode)
+    (advice-add 'agent-shell-manager--get-session-mode :around
+                #'my/agent-shell-manager-mode))
+  (define-key agent-shell-manager-mode-map (kbd "c")
+              #'my/agent-shell-manager-new))
 
 ;; Use the local proxy wrapper only for Antigravity ACP.
 (with-eval-after-load 'agent-shell-antigravity
