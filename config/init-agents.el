@@ -124,6 +124,73 @@
     (advice-add 'agent-shell-permission-transient--enqueue :around
                 #'my/agent-permission-transient-notify))
 
+  ;; Antigravity uses command_line rather than command.  Use the same
+  ;; ACP data as the native permission card, not text from the transcript.
+  (defun my/agent-permission-heading (original)
+    "Show the requested operation and reported paths without truncation."
+    (let ((request agent-shell-permission-transient--current)
+          (tool-call (agent-shell-permission-transient--current-tool-call)))
+      (if (not (and request tool-call))
+          (funcall original)
+        (let* ((raw (map-elt tool-call :raw-input))
+               (command
+                (if (fboundp 'agent-shell--raw-input-command)
+                    (agent-shell--raw-input-command raw)
+                  (agent-shell-permission-transient--command-string
+                   (or (map-elt raw 'command)
+                       (map-elt raw 'command_line)))))
+               (title (map-elt tool-call :title))
+               (paths
+                (delete-dups
+                 (delq nil
+                       (append
+                        (mapcar (lambda (diff) (map-elt diff :file))
+                                (append (map-elt tool-call :diffs) nil))
+                        (mapcar (lambda (loc) (map-elt loc 'path))
+                                (append (map-elt tool-call :locations) nil))
+                        (mapcar (lambda (key)
+                                  (let ((value (map-elt raw key)))
+                                    (and (stringp value) value)))
+                                '(filepath fileName path file_path))))))
+               (buffer (agent-shell-permission-transient--request-shell-buffer
+                        request))
+               (index (1+ (or (seq-position
+                               agent-shell-permission-transient--queue
+                               request #'eq) 0))))
+          (concat
+           (propertize
+            (format "Permission %d/%d · %s · %s"
+                    index (agent-shell-permission-transient-pending-count)
+                    (or (buffer-name buffer) "Closed session")
+                    (or (map-elt tool-call :kind) "tool"))
+            'face 'transient-heading)
+           "\nDir: "
+           (agent-shell-permission-transient--working-directory request)
+           "\n"
+           (if command
+               (concat "Cmd: " command)
+             (concat "Action: "
+                     (if (and (stringp title) (not (string-empty-p title)))
+                         title
+                       "No operation description supplied")))
+           (if paths
+               (concat "\nFiles: " (mapconcat #'identity
+                                            (seq-filter #'stringp paths)
+                                            "\n       "))
+             "")
+           (if (map-elt tool-call :diffs)
+               "\nDiff: available (v)"
+             "")
+           (if (and (equal (map-elt tool-call :kind) "execute")
+                    (not command))
+               "\nCommand not supplied in ACP input; inspect before approving."
+             ""))))))
+
+  (unless (advice-member-p #'my/agent-permission-heading
+                           'agent-shell-permission-transient--heading)
+    (advice-add 'agent-shell-permission-transient--heading :around
+                #'my/agent-permission-heading))
+
   (agent-shell-permission-transient-mode 1))
 
 ;; Count queued permissions even when an ACP tool call is already in progress.
