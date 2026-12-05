@@ -101,6 +101,7 @@
   :vc (:url "https://github.com/Jamie-Cui/agent-shell-permission-transient"
        :rev "main")
   :after agent-shell
+  :demand t
   :bind (:map agent-shell-mode-map
               ("C-c C-p" . agent-shell-permission-transient-menu))
   :config
