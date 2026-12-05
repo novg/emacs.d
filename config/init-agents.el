@@ -77,7 +77,9 @@
            (directory (if (buffer-live-p buffer)
                           (buffer-local-value 'default-directory buffer)
                         default-directory)))
-      (let ((default-directory directory))
+      ;; The manager row is metadata, not context for the new prompt.
+      (let ((default-directory directory)
+            (agent-shell-context-sources nil))
         (agent-shell-new-shell))
       (if agent-shell-manager-transient
           (agent-shell-manager--hide-window)
