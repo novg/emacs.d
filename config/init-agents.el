@@ -96,6 +96,54 @@
   (define-key agent-shell-manager-mode-map (kbd "c")
               #'my/agent-shell-manager-new))
 
+;; Permission menus replace the inline ACP permission card.
+(use-package agent-shell-permission-transient
+  :vc (:url "https://github.com/Jamie-Cui/agent-shell-permission-transient"
+       :rev "main")
+  :after agent-shell
+  :bind (:map agent-shell-mode-map
+              ("C-c C-p" . agent-shell-permission-transient-menu))
+  :config
+  ;; Agent Shell emits permission-request only for its inline responder.
+  ;; Notify once when the transient responder actually queues a request.
+  (defun my/agent-permission-transient-notify (original permission shell-buffer)
+    "Preserve desktop notifications for newly queued permissions."
+    (let* ((id (agent-shell-permission-transient--permission-id permission))
+           (existing (agent-shell-permission-transient--find shell-buffer id))
+           (result (funcall original permission shell-buffer)))
+      (when (and result (not existing)
+                 (fboundp 'my/agent-notifications-send))
+        (my/agent-notifications-send shell-buffer
+                                     "Агент ожидает разрешения"
+                                     'critical 0))
+      result))
+
+  (unless (advice-member-p #'my/agent-permission-transient-notify
+                           'agent-shell-permission-transient--enqueue)
+    (advice-add 'agent-shell-permission-transient--enqueue :around
+                #'my/agent-permission-transient-notify))
+
+  (agent-shell-permission-transient-mode 1))
+
+;; Count queued permissions even when an ACP tool call is already in progress.
+(defun my/agent-shell-manager-permissions (original buffer)
+  "Combine the manager's native count with the transient queue count."
+  (let* ((native (funcall original buffer))
+         (queued (if (and (bound-and-true-p agent-shell-permission-transient-mode)
+                          (fboundp 'agent-shell-permission-transient--buffer-pending-count))
+                     (agent-shell-permission-transient--buffer-pending-count buffer)
+                   0)))
+    (if (> queued (string-to-number native))
+        (propertize (number-to-string queued)
+                    'face 'warning 'font-lock-face 'warning)
+      native)))
+
+(with-eval-after-load 'agent-shell-manager
+  (unless (advice-member-p #'my/agent-shell-manager-permissions
+                           'agent-shell-manager--count-pending-permissions)
+    (advice-add 'agent-shell-manager--count-pending-permissions :around
+                #'my/agent-shell-manager-permissions)))
+
 ;; Use the local proxy wrapper only for Antigravity ACP.
 (with-eval-after-load 'agent-shell-antigravity
   (setq agent-shell-antigravity-acp-command
