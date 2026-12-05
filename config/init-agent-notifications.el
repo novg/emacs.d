@@ -22,18 +22,6 @@
               (eq (frame-focus-state (window-frame window)) t))
             (get-buffer-window-list buffer nil t)))
 
-(defun my/agent-notifications-open (buffer _id action)
-  "Open BUFFER when notification ACTION is selected."
-  (when (and (member action '("default" "open"))
-             (buffer-live-p buffer))
-    (let ((window (get-buffer-window buffer t)))
-      (if window
-          (progn
-            (select-frame-set-input-focus (window-frame window))
-            (select-window window))
-        (pop-to-buffer buffer)
-        (select-frame-set-input-focus (selected-frame))))))
-
 (defun my/agent-notifications-send (buffer body urgency timeout)
   "Notify about BUFFER with BODY, URGENCY and TIMEOUT."
   (when (and my/agent-notifications-enabled
@@ -48,9 +36,7 @@
          :app-icon "emacs"
          :transient nil
          :urgency urgency
-         :timeout timeout
-         :actions '("default" "Open session" "open" "Open session")
-         :on-action (apply-partially #'my/agent-notifications-open buffer))
+         :timeout timeout)
       (error (message "Agent Shell notification: %s"
                       (error-message-string err))))))
 
