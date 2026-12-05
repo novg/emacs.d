@@ -18,6 +18,7 @@
 (require 'init-terminal)
 (require 'init-lsp)
 (require 'init-agents)
+(require 'init-agent-notifications)
 (require 'init-docs)
 
 (provide 'init)
