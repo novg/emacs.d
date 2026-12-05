@@ -183,7 +183,9 @@
              "")
            (if (and (equal (map-elt tool-call :kind) "execute")
                     (not command))
-               "\nCommand not supplied in ACP input; inspect before approving."
+               (if (and (stringp title) (not (string-empty-p title)))
+                   "\nSource: ACP tool title (description only)"
+                 "\nCommand not supplied in ACP input; inspect before approving.")
              ""))))))
 
   (unless (advice-member-p #'my/agent-permission-heading
