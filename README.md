@@ -45,6 +45,7 @@ Toolchain и инфраструктуру предоставляет `novg/alma-
 | `config/init-terminal.el` | Eat |
 | `config/init-lsp.el` | C# и Eglot |
 | `config/init-agents.el` | Codex, Claude и Agent Shell |
+| `config/init-agent-notifications.el` | Системные уведомления Agent Shell |
 | `config/init-docs.el` | Памятки |
 
 При добавлении модуля зарегистрируй его через `require` в `init.el` и заверши файл соответствующим `provide`. Не меняй порядок загрузки без проверки зависимостей.
@@ -210,6 +211,10 @@ command -v claude-agent-acp codex-acp
 ```
 
 Перезапусти Emacs. Открой файл проекта и вызови `M-x agent-shell`, затем выбери Claude или Codex. `C-u M-x agent-shell` создаёт новую сессию. Проверь, что оба адаптера доступны через `M-: (executable-find "claude-agent-acp")` и аналогично для `codex-acp`. При необходимости настрой аутентификацию согласно [документации agent-shell](https://github.com/xenodium/agent-shell); доступ по подписке и возможные расходы зависят от провайдера и адаптера.
+
+### Уведомления Agent Shell
+
+Системные уведомления включены по умолчанию: завершение ответа, ожидание разрешения и ошибка ACP. Если буфер агента виден в активном фрейме Emacs, уведомление не показывается. Уведомления используют встроенный `notifications.el` (D-Bus), сохраняются в истории KDE при включённом Show in history и предлагают действие Open session, если сервер уведомлений поддерживает действия. Для отключения используй `M-x customize-option RET my/agent-notifications-enabled RET`. После обновления перезапусти Emacs и создай новую сессию Agent Shell. Дополнительные пакеты не нужны.
 
 ### Antigravity (ACP)
 
