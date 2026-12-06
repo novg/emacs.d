@@ -20,6 +20,7 @@
 (require 'init-agents)
 (require 'init-agent-notifications)
 (require 'init-docs)
+(require 'init-packages)
 
 (provide 'init)
 ;;; init.el ends here
