@@ -10,7 +10,7 @@
 
 (use-package ace-window
   :ensure t
-  :bind ("C-c w" . ace-window))
+  :bind ("M-o" . ace-window))
 
 (use-package wgrep
   :ensure t
