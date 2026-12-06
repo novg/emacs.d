@@ -1,0 +1,93 @@
+;;; package-maintenance-tests.el --- Archive upgrade regression tests -*- lexical-binding: t; -*-
+
+(require 'ert)
+(require 'cl-lib)
+(require 'package)
+(require 'init-packages)
+
+(defmacro my/package-test--with-archive (&rest body)
+  "Use isolated descriptors and directories for BODY."
+  (declare (indent 0))
+  `(let* ((root (make-temp-file "package-maintenance-test-" t))
+          (old-dir (expand-file-name "transient-1.0" root))
+          (new-dir (expand-file-name "transient-2.0" root))
+          (old (package-desc-create :name 'transient :version '(1 0)
+                                    :kind 'single :dir old-dir))
+          (candidate (package-desc-create :name 'transient :version '(2 0)
+                                          :kind 'single :archive "melpa"))
+          (new (package-desc-create :name 'transient :version '(2 0)
+                                    :kind 'single :dir new-dir))
+          (package-alist (list (list 'transient old)))
+          (package-selected-packages '(transient))
+          (package-install-upgrade-built-in nil)
+          (events nil))
+     (unwind-protect
+         (progn (make-directory old-dir) ,@body)
+       (delete-directory root t))))
+
+(ert-deftest my/package-archive-install-before-delete ()
+  (my/package-test--with-archive
+    (cl-letf (((symbol-function 'package-install)
+               (lambda (desc dont-select)
+                 (should (eq desc candidate))
+                 (should dont-select)
+                 (should package-install-upgrade-built-in)
+                 (should (file-directory-p old-dir))
+                 (push 'install events)
+                 (make-directory new-dir)
+                 (setq package-alist (list (list 'transient new old)))))
+              ((symbol-function 'package-delete)
+               (lambda (desc force nosave)
+                 (should (eq desc old))
+                 (should force)
+                 (should nosave)
+                 (should (file-directory-p new-dir))
+                 (push 'delete events)
+                 (delete-directory old-dir)
+                 (setq package-alist (list (list 'transient new))))))
+      (should (eq new (my/package--upgrade-archive old candidate)))
+      (should (equal (reverse events) '(install delete)))
+      (should (equal package-selected-packages '(transient)))
+      (should-not (file-exists-p old-dir))
+      (should (file-directory-p new-dir)))))
+
+(ert-deftest my/package-archive-install-error-preserves-old ()
+  (my/package-test--with-archive
+    (cl-letf (((symbol-function 'package-install)
+               (lambda (&rest _) (error "Download failed")))
+              ((symbol-function 'package-delete)
+               (lambda (&rest _) (ert-fail "Old version must not be deleted"))))
+      (should-error (my/package--upgrade-archive old candidate))
+      (should (file-directory-p old-dir))
+      (should (eq old (cadr (assq 'transient package-alist)))))))
+
+(ert-deftest my/package-archive-noop-preserves-old ()
+  (my/package-test--with-archive
+    (cl-letf (((symbol-function 'package-install)
+               (lambda (&rest _) nil))
+              ((symbol-function 'package-delete)
+               (lambda (&rest _) (ert-fail "Old version must not be deleted"))))
+      (should-error (my/package--upgrade-archive old candidate))
+      (should (file-directory-p old-dir)))))
+
+(ert-deftest my/package-archive-missing-new-directory-preserves-old ()
+  (my/package-test--with-archive
+    (cl-letf (((symbol-function 'package-install)
+               (lambda (&rest _)
+                 (setq package-alist (list (list 'transient new old)))))
+              ((symbol-function 'package-delete)
+               (lambda (&rest _) (ert-fail "Old version must not be deleted"))))
+      (should-error (my/package--upgrade-archive old candidate))
+      (should (file-directory-p old-dir)))))
+
+(ert-deftest my/package-archive-already-updated-skips-install ()
+  (my/package-test--with-archive
+    (make-directory new-dir)
+    (setq package-alist (list (list 'transient new old)))
+    (cl-letf (((symbol-function 'package-install)
+               (lambda (&rest _) (ert-fail "Already installed")))
+              ((symbol-function 'package-delete)
+               (lambda (&rest _) (ert-fail "No deletion required"))))
+      (should (eq new (my/package--upgrade-archive new candidate))))))
+
+;;; package-maintenance-tests.el ends here
