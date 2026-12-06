@@ -114,7 +114,15 @@
 (defun my/package--source (desc)
   "Return source label without guessing installed archive."
   (if (package-vc-p desc) "VC"
-    (or (package-desc-archive desc) "archive")))
+    (or (package-desc-archive desc)
+        (let ((match (seq-find
+                      (lambda (candidate)
+                        (equal (package-desc-version desc)
+                               (package-desc-version candidate)))
+                      (cdr (assq (package-desc-name desc) package-archive-contents)))))
+          (when (and match (package-desc-archive match))
+            (concat (package-desc-archive match) "?")))
+        "archive")))
 
 (defun my/package--vc-status (desc)
   "Check Git upstream; return (STATUS CURRENT AVAILABLE DETAIL).
@@ -190,7 +198,7 @@ Fetch updates Git metadata only, never the working tree."
    (append
     (list (format "Checked: %s" my/package--checked-at)
           "Archive versions are index/build versions; VC versions are Git revisions."
-          "Archive indexes may be stale if a download failed; inspect Messages."
+          "Archive updates are withheld if any configured index did not refresh."
           "" (format "%-36s %-10s %-20s %-20s %s"
                      "Package" "Status" "Installed" "Available" "Detail"))
     (mapcar
@@ -211,25 +219,45 @@ Fetch updates Git metadata only, never the working tree."
                        (cl-count 'unknown my/package--updates :key #'cadr)
                        (cl-count 'current my/package--updates :key #'cadr))))))
 
+(defun my/package--archive-times ()
+  "Return modification times of configured archive index files."
+  (mapcar (lambda (archive)
+            (cons (car archive)
+                  (let ((attrs (file-attributes
+                                (expand-file-name
+                                 (concat "archives/" (car archive) "/archive-contents")
+                                 package-user-dir))))
+                    (and attrs (file-attribute-modification-time attrs)))))
+          package-archives))
+
 (defun my/package-refresh ()
   "Refresh archive indexes and Git upstream information, then cache results."
   (interactive)
   (when my/package--busy (user-error "Package maintenance already running"))
   (let ((my/package--busy t)
         (archive-ok t)
+        (before (my/package--archive-times))
         (results nil))
     (setq my/package--checked-at nil my/package--updates nil)
     (condition-case err
         (package-refresh-contents)
       (error (setq archive-ok nil)
              (message "Archive refresh failed: %S" err)))
+    ;; Emacs may log archive errors without signaling them. Fail closed.
+    (unless (and before
+                 (cl-every (lambda (entry)
+                             (and (cdr entry)
+                                  (not (equal (cdr entry)
+                                              (cdr (assoc (car entry) before))))))
+                           (my/package--archive-times)))
+      (setq archive-ok nil))
     (dolist (desc (my/package--installed))
       (message "Checking %s..." (package-desc-name desc))
       (push (cons (package-desc-name desc)
                   (condition-case err
                       (cond ((package-vc-p desc) (my/package--vc-status desc))
                             (archive-ok (my/package--archive-status desc))
-                            (t (list 'unknown nil nil "Archive refresh failed")))
+                            (t (list 'unknown nil nil "One or more archive indexes did not refresh; see Messages")))
                     (error (list 'unknown nil nil (error-message-string err)))))
             results))
     (setq my/package--updates (nreverse results)
@@ -242,7 +270,7 @@ Fetch updates Git metadata only, never the working tree."
     (user-error "Run C-c U r to check for updates first"))
   (or (seq-filter (lambda (entry) (eq (cadr entry) 'update))
                   my/package--updates)
-      (user-error (if (assq 'unknown (mapcar #'cdr my/package--updates))
+      (user-error (if (cl-find 'unknown my/package--updates :key #'cadr)
                       "No confirmed updates; some checks were inconclusive"
                     "No confirmed updates; see check report"))))
 
@@ -298,8 +326,14 @@ Fetch updates Git metadata only, never the working tree."
   (interactive)
   (let* ((choices (mapcar
                    (lambda (entry)
-                     (cons (format "%s  %s -> %s"
-                                   (nth 0 entry) (nth 2 entry) (nth 3 entry)) entry))
+                     (cons (let* ((name (car entry))
+                                   (desc (cadr (assq name package-alist)))
+                                   (vc (and desc (package-vc-p desc))))
+                              (format "%s  %s -> %s [%s]"
+                                      name
+                                      (if vc (my/package--short (nth 2 entry)) (nth 2 entry))
+                                      (if vc (my/package--short (nth 3 entry)) (nth 3 entry))
+                                      (if vc "VC" "archive"))) entry))
                    (my/package--pending)))
          (entry (cdr (assoc (completing-read "Upgrade outdated package: "
                                              choices nil t) choices))))
