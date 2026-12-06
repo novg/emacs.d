@@ -391,6 +391,40 @@ Fetch updates Git metadata only, never the working tree."
                       "No confirmed updates; some checks were inconclusive"
                     "No confirmed updates; see check report"))))
 
+(defun my/package--upgrade-archive (desc candidate)
+  "Install CANDIDATE before deleting DESC; preserve selection and verify disk."
+  (let* ((name (package-desc-name desc))
+         (wanted (package-desc-version candidate))
+         (package-install-upgrade-built-in t)
+         (installed nil))
+    (unless (and (eq name (package-desc-name candidate))
+                 (not (package-vc-p desc))
+                 (version-list-<= (package-desc-version desc) wanted))
+      (error "Invalid archive upgrade candidate for %s" name))
+    (when (version-list-< (package-desc-version desc) wanted)
+      ;; A descriptor requests the exact archive version, not merely a name
+      ;; that package.el could resolve to an already installed built-in.
+      (package-install candidate 'dont-select))
+    (setq installed (seq-find
+                     (lambda (item)
+                       (and (package-desc-p item)
+                            (equal wanted (package-desc-version item))
+                            (not (package-vc-p item))
+                            (stringp (package-desc-dir item))
+                            (file-directory-p (package-desc-dir item))))
+                     (cdr (assq name package-alist))))
+    (unless installed
+      (error "Expected archive version not installed: %s %s"
+             name (package-version-join wanted)))
+    (when (and (version-list-< (package-desc-version desc) wanted)
+               (memq desc (cdr (assq name package-alist))))
+      (unless (and (stringp (package-desc-dir desc))
+                   (not (file-equal-p (package-desc-dir desc)
+                                      (package-desc-dir installed))))
+        (error "Unsafe old package directory: %s" name))
+      (package-delete desc 'force 'dont-unselect))
+    installed))
+
 (defun my/package--apply (entries)
   "Upgrade ENTRIES sequentially with one snapshot and stop on error."
   (when my/package--busy (user-error "Package maintenance already running"))
@@ -435,12 +469,7 @@ Fetch updates Git metadata only, never the working tree."
                     (unless (or (equal current (my/package--local-revision desc))
                                 (equal available (my/package--local-revision desc)))
                       (error "Installed version changed; recheck %s" name))
-                    (when (version-list-< (package-desc-version desc)
-                                         (package-desc-version candidate))
-                      (package-upgrade name))
-                    (unless (equal available (my/package--local-revision
-                                              (cadr (assq name package-alist))))
-                      (error "Archive upgrade did not reach expected version: %s" name))))
+                    (my/package--upgrade-archive desc candidate)))
                 (my/package--log (format "RETURN %s; verify activation" name)))
             (error
              (my/package--log (format "ERROR %s %S" name err))
