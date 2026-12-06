@@ -105,10 +105,10 @@
          (file (expand-file-name (concat (symbol-name (package-desc-name desc)) ".el")
                                  (package-desc-dir desc)))
          (header (and (file-readable-p file)
-                      (condition-case nil (lm-header "version" file)
+                      (condition-case nil (lm-version file)
                         (error nil)))))
     (if (and header (not (equal header version)))
-        (format "%s (%s)" header version)
+        (format "%s (%s)" (string-remove-prefix (concat (symbol-name (package-desc-name desc)) " v") header) version)
       version)))
 
 (defun my/package--source (desc)
@@ -121,7 +121,10 @@
                                (package-desc-version candidate)))
                       (cdr (assq (package-desc-name desc) package-archive-contents)))))
           (when (and match (package-desc-archive match))
-            (concat (package-desc-archive match) "?")))
+            (concat (package-desc-archive match) "*")))
+        (let ((candidates (cdr (assq (package-desc-name desc) package-archive-contents))))
+          (when (= (length (delete-dups (delq nil (mapcar #'package-desc-archive candidates)))) 1)
+            (concat (package-desc-archive (car candidates)) "*")))
         "archive")))
 
 (defun my/package--vc-status (desc)
@@ -169,18 +172,20 @@ Fetch updates Git metadata only, never the working tree."
         (erase-buffer)
         (insert (mapconcat #'identity lines "\n") "\n"))
       (special-mode)
+      (setq-local truncate-lines t)
       (goto-char (point-min)))
-    (pop-to-buffer buffer)))
+    (pop-to-buffer buffer '(display-buffer-same-window))))
 
 (defun my/package-list-installed ()
   "Display all installed packages and local versions without network access."
   (interactive)
   (my/package--report
    "*Installed Packages*"
-   (cons (format "%-36s %-12s %s" "Package" "Source" "Installed version / revision")
+   (append (list "* = archive inferred from index, not recorded at installation" ""
+                 (format "%-33s %-12s %s" "Package" "Source" "Installed version / revision"))
          (mapcar
           (lambda (desc)
-            (format "%-36s %-12s %s%s"
+            (format "%-33s %-12s %s%s"
                     (package-desc-name desc) (my/package--source desc)
                     (my/package--version desc)
                     (if (package-vc-p desc)
@@ -199,14 +204,14 @@ Fetch updates Git metadata only, never the working tree."
     (list (format "Checked: %s" my/package--checked-at)
           "Archive versions are index/build versions; VC versions are Git revisions."
           "Archive updates are withheld if any configured index did not refresh."
-          "" (format "%-36s %-10s %-20s %-20s %s"
+          "" (format "%-33s %-8s %-16s %-16s %s"
                      "Package" "Status" "Installed" "Available" "Detail"))
     (mapcar
      (lambda (entry)
        (pcase-let ((`(,name ,status ,current ,available ,detail) entry))
          (let* ((desc (cadr (assq name package-alist)))
                 (vc (and desc (package-vc-p desc)))
-                (line (format "%-36s %-10s %-20s %-20s %s"
+                (line (format "%-33s %-8s %-16s %-16s %s"
                               name status
                               (if (and vc current) (my/package--short current) (or current "-"))
                               (if (and vc available) (my/package--short available) (or available "-"))
@@ -329,7 +334,7 @@ Fetch updates Git metadata only, never the working tree."
                      (cons (let* ((name (car entry))
                                    (desc (cadr (assq name package-alist)))
                                    (vc (and desc (package-vc-p desc))))
-                              (format "%s  %s -> %s [%s]"
+                              (format "%-33s %-16s -> %-16s [%s]"
                                       name
                                       (if vc (my/package--short (nth 2 entry)) (nth 2 entry))
                                       (if vc (my/package--short (nth 3 entry)) (nth 3 entry))
@@ -416,7 +421,7 @@ This is a smoke check, not a full startup or integration test."
         (special-mode)
         (goto-char (point-min)))
       (my/package--log (format "CHECK exit=%s" status))
-      (display-buffer buffer)
+      (pop-to-buffer buffer '(display-buffer-same-window))
       (unless (eq status 0)
         (user-error "Package smoke check failed; see *Package Check*")))))
 
