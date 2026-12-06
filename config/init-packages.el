@@ -205,8 +205,12 @@
          (file (expand-file-name (concat (symbol-name (package-desc-name desc)) ".el")
                                  (package-desc-dir desc)))
          (header (or (and (eq (package-desc-name desc) 'agent-shell)
-                          (fboundp 'agent-shell-version)
-                          (condition-case nil (agent-shell-version) (error nil)))
+                          (condition-case nil
+                              (progn
+                                (require 'agent-shell)
+                                (when (fboundp 'agent-shell-version)
+                                  (agent-shell-version)))
+                            (error nil)))
                      (and (file-readable-p file)
                           (condition-case nil (lm-version file) (error nil))))))
     (if (and header (not (equal header version)))
