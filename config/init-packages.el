@@ -4,6 +4,9 @@
 (require 'package-vc)
 (require 'transient)
 (require 'subr-x)
+(require 'cl-lib)
+(require 'seq)
+(require 'lisp-mnt)
 
 (defgroup my/package-maintenance nil
   "Local package maintenance."
@@ -66,49 +69,251 @@
     (message "Package backup: %s" target)
     target))
 
-(defun my/package--choices ()
-  "Return installed packages with versions and source type."
-  (mapcar
-   (lambda (entry)
-     (let ((desc (cadr entry)))
-       (cons (format "%s  %s  [%s]"
-                     (car entry)
-                     (package-version-join (package-desc-version desc))
-                     (if (package-vc-p desc) "VC"
-                       (or (package-desc-archive desc) "archive")))
-             desc)))
-   package-alist))
+(defvar my/package--updates nil
+  "Results of the last explicit update check.")
+(defvar my/package--checked-at nil
+  "Time of the last completed update check.")
+(defvar my/package--busy nil
+  "Non-nil while maintenance is running.")
+
+(defun my/package--installed ()
+  "Return one active installed descriptor per package, sorted by name."
+  (sort (delq nil (mapcar #'cadr package-alist))
+        (lambda (a b)
+          (string-lessp (symbol-name (package-desc-name a))
+                        (symbol-name (package-desc-name b))))))
+
+(defun my/package--git (desc &rest args)
+  "Run Git in DESC's checkout and return trimmed output, or signal error."
+  (let ((default-directory (file-name-as-directory (package-desc-dir desc)))
+        (process-environment (cons "GIT_TERMINAL_PROMPT=0" process-environment)))
+    (unless (and (executable-find "git") (executable-find "timeout"))
+      (error "Git and timeout are required"))
+    (with-temp-buffer
+      (unless (eq 0 (apply #'process-file "timeout" nil t nil "45s"
+                           "git" args))
+        (error "%s: %s" (package-desc-name desc) (string-trim (buffer-string))))
+      (string-trim (buffer-string)))))
+
+(defun my/package--short (sha)
+  "Shorten a Git SHA."
+  (substring sha 0 (min 12 (length sha))))
+
+(defun my/package--version (desc)
+  "Return package manager version and, when available, source header."
+  (let* ((version (package-version-join (package-desc-version desc)))
+         (file (expand-file-name (concat (symbol-name (package-desc-name desc)) ".el")
+                                 (package-desc-dir desc)))
+         (header (and (file-readable-p file)
+                      (condition-case nil (lm-header "version" file)
+                        (error nil)))))
+    (if (and header (not (equal header version)))
+        (format "%s (%s)" header version)
+      version)))
+
+(defun my/package--source (desc)
+  "Return source label without guessing installed archive."
+  (if (package-vc-p desc) "VC"
+    (or (package-desc-archive desc) "archive")))
+
+(defun my/package--vc-status (desc)
+  "Check Git upstream; return (STATUS CURRENT AVAILABLE DETAIL).
+Fetch updates Git metadata only, never the working tree."
+  (let* ((head (my/package--git desc "rev-parse" "HEAD"))
+         (branch (my/package--git desc "symbolic-ref" "--short" "HEAD"))
+         (remote (my/package--git desc "config" "--get"
+                                  (concat "branch." branch ".remote")))
+         (ref (my/package--git desc "config" "--get"
+                               (concat "branch." branch ".merge"))))
+    (unless (string-empty-p (my/package--git desc "status" "--porcelain"
+                                            "--untracked-files=no"))
+      (error "Tracked local changes; update manually"))
+    (my/package--git desc "fetch" "--no-tags" "--" remote ref)
+    (let* ((tip (my/package--git desc "rev-parse" "FETCH_HEAD"))
+           (counts (split-string (my/package--git desc "rev-list" "--left-right"
+                                                  "--count" (concat head "..." tip))))
+           (ahead (string-to-number (car counts)))
+           (behind (string-to-number (cadr counts))))
+      (list (cond ((> ahead 0) 'unknown)
+                  ((> behind 0) 'update)
+                  (t 'current))
+            head tip
+            (if (> ahead 0) "Local commits; manual review required"
+              (format "%s commits behind" behind))))))
+
+(defun my/package--archive-status (desc)
+  "Compare installed archive version with the refreshed archive index."
+  (let ((available (cadr (assq (package-desc-name desc) package-archive-contents))))
+    (list (cond ((not available) 'unknown)
+                ((version-list-< (package-desc-version desc)
+                                 (package-desc-version available)) 'update)
+                (t 'current))
+          (package-version-join (package-desc-version desc))
+          (and available (package-version-join (package-desc-version available)))
+          (if available (or (package-desc-archive available) "archive index")
+            "No archive candidate"))))
+
+(defun my/package--report (name lines)
+  "Display LINES in a read-only report, dismissible with q."
+  (let ((buffer (get-buffer-create name)))
+    (with-current-buffer buffer
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert (mapconcat #'identity lines "\n") "\n"))
+      (special-mode)
+      (goto-char (point-min)))
+    (pop-to-buffer buffer)))
+
+(defun my/package-list-installed ()
+  "Display all installed packages and local versions without network access."
+  (interactive)
+  (my/package--report
+   "*Installed Packages*"
+   (cons (format "%-36s %-12s %s" "Package" "Source" "Installed version / revision")
+         (mapcar
+          (lambda (desc)
+            (format "%-36s %-12s %s%s"
+                    (package-desc-name desc) (my/package--source desc)
+                    (my/package--version desc)
+                    (if (package-vc-p desc)
+                        (condition-case nil
+                            (concat "  @" (my/package--short
+                                           (my/package--git desc "rev-parse" "HEAD")))
+                          (error "  @unknown"))
+                      "")))
+          (my/package--installed)))))
+
+(defun my/package--show-updates ()
+  "Show cached check results, including unknown states."
+  (my/package--report
+   "*Package Updates*"
+   (append
+    (list (format "Checked: %s" my/package--checked-at)
+          "Archive versions are index/build versions; VC versions are Git revisions."
+          "Archive indexes may be stale if a download failed; inspect Messages."
+          "" (format "%-36s %-10s %-20s %-20s %s"
+                     "Package" "Status" "Installed" "Available" "Detail"))
+    (mapcar
+     (lambda (entry)
+       (pcase-let ((`(,name ,status ,current ,available ,detail) entry))
+         (let* ((desc (cadr (assq name package-alist)))
+                (vc (and desc (package-vc-p desc)))
+                (line (format "%-36s %-10s %-20s %-20s %s"
+                              name status
+                              (if (and vc current) (my/package--short current) (or current "-"))
+                              (if (and vc available) (my/package--short available) (or available "-"))
+                              detail)))
+           (if (eq status 'update) (propertize line 'face 'success) line))))
+     (seq-filter (lambda (entry) (not (eq (cadr entry) 'current)))
+                 my/package--updates))
+    (list "" (format "%d updates; %d unknown; %d current"
+                       (cl-count 'update my/package--updates :key #'cadr)
+                       (cl-count 'unknown my/package--updates :key #'cadr)
+                       (cl-count 'current my/package--updates :key #'cadr))))))
+
+(defun my/package-refresh ()
+  "Refresh archive indexes and Git upstream information, then cache results."
+  (interactive)
+  (when my/package--busy (user-error "Package maintenance already running"))
+  (let ((my/package--busy t)
+        (archive-ok t)
+        (results nil))
+    (setq my/package--checked-at nil my/package--updates nil)
+    (condition-case err
+        (package-refresh-contents)
+      (error (setq archive-ok nil)
+             (message "Archive refresh failed: %S" err)))
+    (dolist (desc (my/package--installed))
+      (message "Checking %s..." (package-desc-name desc))
+      (push (cons (package-desc-name desc)
+                  (condition-case err
+                      (cond ((package-vc-p desc) (my/package--vc-status desc))
+                            (archive-ok (my/package--archive-status desc))
+                            (t (list 'unknown nil nil "Archive refresh failed")))
+                    (error (list 'unknown nil nil (error-message-string err)))))
+            results))
+    (setq my/package--updates (nreverse results)
+          my/package--checked-at (format-time-string "%F %T"))
+    (my/package--show-updates)))
+
+(defun my/package--pending ()
+  "Return confirmed updates from the last check."
+  (unless my/package--checked-at
+    (user-error "Run C-c U r to check for updates first"))
+  (or (seq-filter (lambda (entry) (eq (cadr entry) 'update))
+                  my/package--updates)
+      (user-error (if (assq 'unknown (mapcar #'cdr my/package--updates))
+                      "No confirmed updates; some checks were inconclusive"
+                    "No confirmed updates; see check report"))))
+
+(defun my/package--apply (entries)
+  "Upgrade ENTRIES sequentially with one snapshot and stop on error."
+  (when my/package--busy (user-error "Package maintenance already running"))
+  (let ((my/package--busy t)
+        (backup (my/package-backup))
+        (process-environment (cons "GIT_CONFIG_COUNT=1"
+                                   (cons "GIT_CONFIG_KEY_0=pull.ff"
+                                         (cons "GIT_CONFIG_VALUE_0=only"
+                                               process-environment)))))
+    ;; Invalidate cached results even if an operation fails.
+    (setq my/package--checked-at nil my/package--updates nil)
+    (dolist (entry entries)
+      (pcase-let ((`(,name ,_status ,current ,available ,_detail) entry))
+        (let ((desc (cadr (assq name package-alist))))
+          (unless desc (error "Package disappeared: %s" name))
+          (my/package--log (format "START %s backup=%s" name backup))
+          (condition-case err
+              (progn
+                (if (package-vc-p desc)
+                    (progn
+                      (unless (and (equal current (my/package--git desc "rev-parse" "HEAD"))
+                                   (string-empty-p (my/package--git desc "status" "--porcelain"
+                                                                    "--untracked-files=no")))
+                        (error "Checkout changed; recheck %s" name))
+                      (let ((proc (package-upgrade name)))
+                        (unless (processp proc)
+                          (error "No Git upgrade process for %s" name))
+                        (while (process-live-p proc) (accept-process-output proc 0.2))
+                        (unless (and (eq (process-status proc) 'exit)
+                                     (zerop (process-exit-status proc)))
+                          (error "Git upgrade failed for %s" name)))
+                      (unless (equal available (my/package--git desc "rev-parse" "HEAD"))
+                        (error "Remote revision changed; recheck %s" name)))
+                  (let ((candidate (cadr (assq name package-archive-contents))))
+                    (unless (and candidate
+                                 (equal available (package-version-join
+                                                   (package-desc-version candidate))))
+                      (error "Archive candidate changed; recheck %s" name))
+                    (when (version-list-< (package-desc-version desc)
+                                         (package-desc-version candidate))
+                      (package-upgrade name))))
+                (my/package--log (format "RETURN %s; verify activation" name)))
+            (error
+             (my/package--log (format "ERROR %s %S" name err))
+             (signal (car err) (cdr err)))))))
+    (message "Upgrade commands finished; inspect Messages, run c, then restart")))
 
 (defun my/package-upgrade ()
-  "Select an installed package, snapshot it all, and request its upgrade."
+  "Upgrade one confirmed outdated package after a snapshot."
   (interactive)
-  (let* ((choices (my/package--choices))
-         (desc (cdr (assoc (completing-read "Upgrade installed package: "
-                                           choices nil t)
-                           choices)))
-         (name (and desc (package-desc-name desc)))
-         (vc (and desc (package-vc-p desc))))
-    (unless desc (user-error "No package selected"))
-    (unless vc
-      (package-refresh-contents)
-      (let ((available (cadr (assq name package-archive-contents))))
-        (unless (and available
-                     (version-list-< (package-desc-version desc)
-                                    (package-desc-version available)))
-          (user-error "No newer archive version for %s" name))))
-    (when (yes-or-no-p (format "Back up all packages and upgrade %s? " name))
-      (let ((backup (my/package-backup)))
-        (my/package--log (format "START %s [%s] backup=%s"
-                                 name (if vc "VC" "archive") backup))
-        (condition-case err
-            (progn
-              (package-upgrade name)
-              (my/package--log
-               (format "RETURN %s; verify result, VC may still be running" name))
-              (message "Upgrade requested for %s; inspect Messages/VC, then restart" name))
-          (error
-           (my/package--log (format "ERROR %s %S" name err))
-           (signal (car err) (cdr err))))))))
+  (let* ((choices (mapcar
+                   (lambda (entry)
+                     (cons (format "%s  %s -> %s"
+                                   (nth 0 entry) (nth 2 entry) (nth 3 entry)) entry))
+                   (my/package--pending)))
+         (entry (cdr (assoc (completing-read "Upgrade outdated package: "
+                                             choices nil t) choices))))
+    (when (and entry (yes-or-no-p (format "Back up and upgrade %s? " (car entry))))
+      (my/package--apply (list entry)))))
+
+(defun my/package-upgrade-all ()
+  "Upgrade all confirmed outdated packages with a single snapshot."
+  (interactive)
+  (let ((entries (my/package--pending)))
+    (when (yes-or-no-p (format "Back up and upgrade %d packages (%s)? "
+                              (length entries)
+                              (mapconcat (lambda (e) (symbol-name (car e))) entries ", ")))
+      (my/package--apply entries))))
 
 (defun my/package-list-backups ()
   "Open backup directory for inspection."
@@ -184,9 +389,10 @@ This is a smoke check, not a full startup or integration test."
 (transient-define-prefix my/package-menu ()
   "Maintain installed packages without replacing package.el."
   [["Packages"
-    ("l" "List packages" list-packages)
-    ("r" "Refresh archives" package-refresh-contents)
-    ("u" "Upgrade selected (archive / VC)" my/package-upgrade)]
+    ("l" "List installed packages" my/package-list-installed)
+    ("r" "Check for updates" my/package-refresh)
+    ("u" "Upgrade selected package" my/package-upgrade)
+    ("U" "Upgrade all confirmed updates" my/package-upgrade-all)]
    ["Backup & restore"
     ("b" "Create backup" my/package-backup)
     ("B" "Browse backups" my/package-list-backups)
