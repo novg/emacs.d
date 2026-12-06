@@ -47,6 +47,7 @@ Toolchain и инфраструктуру предоставляет `novg/alma-
 | `config/init-agents.el` | Codex, Claude и Agent Shell |
 | `config/init-agent-notifications.el` | Системные уведомления Agent Shell |
 | `config/init-docs.el` | Памятки |
+| `config/init-packages.el` | Обслуживание и резервное копирование пакетов |
 
 При добавлении модуля зарегистрируй его через `require` в `init.el` и заверши файл соответствующим `provide`. Не меняй порядок загрузки без проверки зависимостей.
 
@@ -100,6 +101,7 @@ GUI Emacs сам добавляет mise shims и `~/.local/bin` в `exec-path`,
 | C-c h | Открыть памятку |
 | C-c a | Agent Shell |
 | C-c A | Agent Shell Manager |
+| C-c U | Обслуживание пакетов |
 | C-c x | Codex |
 | C-c C-' | Claude Code |
 | C-x g | Magit |
@@ -156,8 +158,13 @@ mpls поддерживает Mermaid внутри документа, подс�
 
 Проверка: открой сохранённый Markdown-файл, нажми C-c m, проверь диаграмму Mermaid и блок csharp, затем измени текст без сохранения. При проблеме проверь `M-: (executable-find "mpls")` и `M-x eglot-events-buffer`.
 
+## Обслуживание пакетов
+
+`C-c U` (или `M-x my/package-menu`) открывает Transient-меню. Выборочное обновление через `u` автоматически определяет архивный или VC-пакет и сохраняет полный снимок `package-user-dir` перед изменениями. Восстановление выполняется только после закрытия всех процессов Emacs, включая daemon. См. [памятку](docs/cheatsheets/packages.md). Автоматического обновления и удаления старых снимков нет.
+
 ## Памятки
 
+- [Обслуживание пакетов](docs/cheatsheets/packages.md)
 - [Agent-shell — работа с AI-агентами](docs/cheatsheets/agent-shell.md)
 - [Magit — Git и ревью изменений](docs/cheatsheets/magit.md)
 - [Редактирование и рабочие пространства](docs/cheatsheets/editing.md)
