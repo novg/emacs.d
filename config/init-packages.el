@@ -76,6 +76,106 @@
 (defvar my/package--busy nil
   "Non-nil while maintenance is running.")
 
+(defcustom my/package-cache-file
+  (expand-file-name "package-updates.el" "~/.cache/emacs/")
+  "File holding update check data (never evaluated as Lisp code)."
+  :type 'file)
+
+(defcustom my/package-cache-max-age (* 24 60 60)
+  "Maximum age of an update check in seconds."
+  :type 'integer)
+
+(defvar my/package--checked-time nil)
+
+(defun my/package--cache-valid-p ()
+  (and (numberp my/package--checked-time)
+       (<= 0 (- (float-time) my/package--checked-time) my/package-cache-max-age)))
+
+(defun my/package--cache-save ()
+  "Atomically persist check results as data."
+  (let* ((dir (file-name-directory my/package-cache-file))
+         (tmp nil))
+    (make-directory dir t)
+    (unwind-protect
+        (progn
+          (setq tmp (make-temp-file (expand-file-name ".package-updates-" dir)))
+          (with-temp-file tmp
+            (let ((print-length nil) (print-level nil))
+              (prin1 (list 1 (my/package--root) package-archives
+                           my/package--checked-time my/package--updates)
+                     (current-buffer))))
+          (rename-file tmp my/package-cache-file t)
+          (setq tmp nil))
+      (when tmp (delete-file tmp)))))
+
+(defun my/package--cache-clear ()
+  (setq my/package--checked-time nil my/package--checked-at nil
+        my/package--updates nil)
+  (when (file-exists-p my/package-cache-file)
+    (delete-file my/package-cache-file)))
+
+(defun my/package--cache-load ()
+  "Read and validate cached data without evaluating it."
+  (when (file-readable-p my/package-cache-file)
+    (condition-case err
+        (with-temp-buffer
+          (insert-file-contents my/package-cache-file)
+          (let* ((read-circle nil)
+                 (data (read (current-buffer)))
+                 (stamp (nth 3 data))
+                 (rows (nth 4 data)))
+            (when (and (proper-list-p data) (= (length data) 5)
+                       (eq (car data) 1)
+                       (equal (nth 1 data) (my/package--root))
+                       (equal (nth 2 data) package-archives)
+                       (numberp stamp)
+                       (<= 0 (- (float-time) stamp) my/package-cache-max-age)
+                       (proper-list-p rows)
+                       (cl-every
+                        (lambda (row)
+                          (and (proper-list-p row) (= (length row) 5)
+                               (symbolp (car row))
+                               (memq (nth 1 row) '(update current unknown))
+                               (cl-every (lambda (v) (or (null v) (stringp v)))
+                                         (nthcdr 2 row))
+                               (or (not (eq (nth 1 row) 'update))
+                                   (and (stringp (nth 2 row)) (stringp (nth 3 row))))))
+                        rows))
+              (setq my/package--checked-time stamp
+                    my/package--checked-at (format-time-string "%F %T" (seconds-to-time stamp))
+                    my/package--updates rows))))
+      (error (message "Package cache ignored: %s" (error-message-string err))))))
+
+(defun my/package--local-revision (desc)
+  (if (package-vc-p desc)
+      (my/package--git desc "rev-parse" "HEAD")
+    (package-version-join (package-desc-version desc))))
+
+(defun my/package--reconcile ()
+  "Keep unchanged pending rows; account for dependencies upgraded indirectly."
+  (setq my/package--updates
+        (mapcar
+         (lambda (row)
+           (if (not (eq (nth 1 row) 'update)) row
+             (let* ((name (car row))
+                    (desc (cadr (assq name package-alist)))
+                    (actual (and desc (condition-case nil
+                                          (my/package--local-revision desc)
+                                        (error nil))))
+                    (candidate (and desc (not (package-vc-p desc))
+                                    (cadr (assq name package-archive-contents)))))
+               (cond
+                ((equal actual (nth 3 row))
+                 (list name 'current actual actual "Already upgraded"))
+                ((and (equal actual (nth 2 row))
+                      (or (package-vc-p desc)
+                          (and candidate
+                               (equal (nth 3 row)
+                                      (package-version-join (package-desc-version candidate))))))
+                 row)
+                (t (list name 'unknown actual nil "Local version or candidate changed; recheck"))))))
+         my/package--updates)))
+
 (defun my/package--installed ()
   "Return one active installed descriptor per package, sorted by name."
   (sort (delq nil (mapcar #'cadr package-alist))
@@ -104,9 +204,11 @@
   (let* ((version (package-version-join (package-desc-version desc)))
          (file (expand-file-name (concat (symbol-name (package-desc-name desc)) ".el")
                                  (package-desc-dir desc)))
-         (header (and (file-readable-p file)
-                      (condition-case nil (lm-version file)
-                        (error nil)))))
+         (header (or (and (eq (package-desc-name desc) 'agent-shell)
+                          (fboundp 'agent-shell-version)
+                          (condition-case nil (agent-shell-version) (error nil)))
+                     (and (file-readable-p file)
+                          (condition-case nil (lm-version file) (error nil))))))
     (if (and header (not (equal header version)))
         (format "%s (%s)" (string-remove-prefix (concat (symbol-name (package-desc-name desc)) " v") header) version)
       version)))
@@ -243,7 +345,7 @@ Fetch updates Git metadata only, never the working tree."
         (archive-ok t)
         (before (my/package--archive-times))
         (results nil))
-    (setq my/package--checked-at nil my/package--updates nil)
+    (my/package--cache-clear)
     (condition-case err
         (package-refresh-contents)
       (error (setq archive-ok nil)
@@ -266,13 +368,19 @@ Fetch updates Git metadata only, never the working tree."
                     (error (list 'unknown nil nil (error-message-string err)))))
             results))
     (setq my/package--updates (nreverse results)
-          my/package--checked-at (format-time-string "%F %T"))
+          my/package--checked-at (format-time-string "%F %T")
+          my/package--checked-time (float-time))
+    (my/package--cache-save)
     (my/package--show-updates)))
 
 (defun my/package--pending ()
   "Return confirmed updates from the last check."
-  (unless my/package--checked-at
-    (user-error "Run C-c U r to check for updates first"))
+  (unless (my/package--cache-valid-p)
+    (my/package--cache-load))
+  (unless (my/package--cache-valid-p)
+    (user-error "No fresh update check (24h); run C-c U r"))
+  (my/package--reconcile)
+  (my/package--cache-save)
   (or (seq-filter (lambda (entry) (eq (cadr entry) 'update))
                   my/package--updates)
       (user-error (if (cl-find 'unknown my/package--updates :key #'cadr)
@@ -288,9 +396,12 @@ Fetch updates Git metadata only, never the working tree."
                                    (cons "GIT_CONFIG_KEY_0=pull.ff"
                                          (cons "GIT_CONFIG_VALUE_0=only"
                                                process-environment)))))
-    ;; Invalidate cached results even if an operation fails.
-    (setq my/package--checked-at nil my/package--updates nil)
-    (dolist (entry entries)
+    ;; Remove persistent cache during mutation; only save after success.
+    (when (file-exists-p my/package-cache-file)
+      (delete-file my/package-cache-file))
+    (unwind-protect
+        (progn
+          (dolist (entry entries)
       (pcase-let ((`(,name ,_status ,current ,available ,_detail) entry))
         (let ((desc (cadr (assq name package-alist))))
           (unless desc (error "Package disappeared: %s" name))
@@ -317,13 +428,23 @@ Fetch updates Git metadata only, never the working tree."
                                  (equal available (package-version-join
                                                    (package-desc-version candidate))))
                       (error "Archive candidate changed; recheck %s" name))
+                    (unless (or (equal current (my/package--local-revision desc))
+                                (equal available (my/package--local-revision desc)))
+                      (error "Installed version changed; recheck %s" name))
                     (when (version-list-< (package-desc-version desc)
                                          (package-desc-version candidate))
-                      (package-upgrade name))))
+                      (package-upgrade name))
+                    (unless (equal available (my/package--local-revision
+                                              (cadr (assq name package-alist))))
+                      (error "Archive upgrade did not reach expected version: %s" name))))
                 (my/package--log (format "RETURN %s; verify activation" name)))
             (error
              (my/package--log (format "ERROR %s %S" name err))
              (signal (car err) (cdr err)))))))
+          (my/package--reconcile)
+          (my/package--cache-save))
+      (unless (file-exists-p my/package-cache-file)
+        (my/package--cache-clear)))
     (message "Upgrade commands finished; inspect Messages, run c, then restart")))
 
 (defun my/package-upgrade ()
@@ -443,6 +564,8 @@ This is a smoke check, not a full startup or integration test."
 ;; Avoid silently replacing a user's existing global shortcut.
 (unless (lookup-key global-map (kbd "C-c U"))
   (global-set-key (kbd "C-c U") #'my/package-menu))
+
+(my/package--cache-load)
 
 (provide 'init-packages)
 ;;; init-packages.el ends here
