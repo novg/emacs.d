@@ -171,7 +171,11 @@ This is a smoke check, not a full startup or integration test."
                  '(message "PASS: syntax and agent package load smoke check"))))
          (buffer (get-buffer-create "*Package Check*")))
     (with-current-buffer buffer (let ((inhibit-read-only t)) (erase-buffer)))
-    (let ((status (process-file exe nil buffer nil "-Q" "--batch" "--eval" form)))
+    (let* ((inhibit-read-only t)
+           (status (process-file exe nil buffer nil "-Q" "--batch" "--eval" form)))
+      (with-current-buffer buffer
+        (special-mode)
+        (goto-char (point-min)))
       (my/package--log (format "CHECK exit=%s" status))
       (display-buffer buffer)
       (unless (eq status 0)
