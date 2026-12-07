@@ -44,11 +44,12 @@
 (use-package consult
   :ensure t
   :bind (("C-x b" . consult-buffer)
-         ("C-s" . consult-line)
          ("M-g g" . consult-goto-line)
          ("M-g i" . consult-imenu)
          ("M-g e" . consult-compile-error)
          ("M-y" . consult-yank-pop)
+         ("C-c s l" . consult-line)
+         ("C-c s L" . consult-line-multi)
          ("C-c s r" . consult-ripgrep)
          ("C-c s f" . consult-find)
          ("C-c s h" . consult-history)))
