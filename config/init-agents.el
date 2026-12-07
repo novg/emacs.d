@@ -37,6 +37,17 @@
   :commands (agent-shell)
   :bind ("C-c a" . agent-shell))
 
+;; Isolate Codex ACP from the ChatGPT Desktop account and session store.
+(with-eval-after-load 'agent-shell-openai
+  (setq agent-shell-openai-codex-environment
+        (cons (concat "CODEX_HOME=" (expand-file-name "~/.codex-cli"))
+              (seq-remove
+               (lambda (entry)
+                 (if (consp entry)
+                     (equal (car entry) "CODEX_HOME")
+                   (string-prefix-p "CODEX_HOME=" entry)))
+               agent-shell-openai-codex-environment))))
+
 ;; Central list of Agent Shell sessions.  Load only when requested.
 (use-package agent-shell-manager
   :vc (:url "https://github.com/jethrokuan/agent-shell-manager" :rev :newest)
