@@ -87,7 +87,9 @@ GUI Emacs сам добавляет mise shims и `~/.local/bin` в `exec-path`,
 | C-x C-f | Открыть файл |
 | C-x b | Consult Buffer |
 | C-x p f | Файл проекта |
-| C-s | Consult Line |
+| C-s / C-r | Инкрементальный поиск вперёд / назад |
+| C-c s l | Consult Line |
+| C-c s L | Consult Line Multi |
 | M-g g | Перейти к строке |
 | M-g i | Символы буфера |
 | M-g e | Ошибки компиляции |
