@@ -1,0 +1,43 @@
+# Eshell
+
+## Sessions
+
+| Key | Action |
+| --- | --- |
+| M-x eshell | Standard Eshell |
+| C-u M-x eshell | New session |
+| C-x p e | Project Eshell |
+| C-c E | Eshell session menu |
+| C-x b | Switch buffer |
+| C-c s h | Search command history |
+| C-s / C-r | Search buffer |
+| C-c C-p / C-c C-n | Previous / next prompt |
+| M-p / M-n | Previous / next command |
+| TAB | Standard completion |
+| C-c C-c | Interrupt |
+| C-c C-u | Clear input |
+
+History: 10,000 entries, consecutive duplicates ignored, append on save.
+Existing history and aliases stay under the standard Eshell directory.
+Prompt: standard directory and shell symbol; nonzero status highlighted.
+
+## Commands
+
+- root, project-info, project-doctor
+- dev-info, open-files, modified-files, emacs-processes
+- branch, magit, dir, edit
+
+## Examples
+
+```sh
+git status --short
+git diff > /dev/kill
+dotnet --version > /dev/clip
+git ls-files > (get-buffer-create "*project-files*")
+(with-current-buffer "*project-files*" (buffer-string)) | grep '\.el$'
+mise exec -- dotnet --version
+```
+
+Use C-x p c for project compilation, Eat for terminal applications.
+Use `alias gs 'git status'` to define persistent personal aliases.
+Corfu and Bash-style history expansion are not enabled by this configuration.
