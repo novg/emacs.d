@@ -16,6 +16,7 @@
 (require 'init-git)
 (require 'init-blame)
 (require 'init-terminal)
+(require 'init-eshell)
 (require 'init-lsp)
 (require 'init-agents)
 (require 'init-agent-notifications)
