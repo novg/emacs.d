@@ -21,6 +21,7 @@
 (require 'init-agent-notifications)
 (require 'init-docs)
 (require 'init-packages)
+(require 'init-tasks)
 
 (provide 'init)
 ;;; init.el ends here
