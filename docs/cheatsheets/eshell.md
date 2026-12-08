@@ -19,7 +19,7 @@
 
 History: 10,000 entries, consecutive duplicates ignored, append on save.
 Existing history and aliases stay under the standard Eshell directory.
-Prompt: standard directory and shell symbol; nonzero status highlighted.
+Prompt: standard Eshell prompt, including its default nonzero exit status display.
 
 ## Commands
 

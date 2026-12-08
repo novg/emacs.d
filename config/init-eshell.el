@@ -2,7 +2,6 @@
 
 (require 'eshell)
 (require 'em-hist)
-(require 'em-prompt)
 (require 'project)
 (require 'seq)
 (require 'subr-x)
@@ -12,24 +11,6 @@
       eshell-hist-ignoredups t
       eshell-history-append t
       eshell-save-history-on-exit t)
-
-(defun my/eshell-color-status ()
-  "Highlight only the nonzero status in the standard prompt."
-  (when (and eshell-highlight-prompt
-             (not (eshell-exit-success-p)))
-    (save-excursion
-      (let ((inhibit-read-only t)
-            (end (point)))
-        (when (re-search-backward
-               " \\(\\[[0-9]+\\]\\) [#$] $"
-               (line-beginning-position) t)
-          (when (and (= (match-end 0) end)
-                     (eq (get-text-property (match-beginning 1) 'field)
-                         'prompt))
-            (put-text-property (match-beginning 1) (match-end 1)
-                               'font-lock-face '(error eshell-prompt))))))))
-
-(add-hook 'eshell-after-prompt-hook #'my/eshell-color-status)
 
 (defun my/eshell-session-name (root name)
   "Return an unambiguous Eshell buffer name for ROOT and NAME."
