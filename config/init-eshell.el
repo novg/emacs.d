@@ -12,6 +12,13 @@
       eshell-history-append t
       eshell-save-history-on-exit t)
 
+(defun my/eshell-setup-environment ()
+  "Disable Git's pager in this Eshell buffer only."
+  (setq-local process-environment (copy-sequence process-environment))
+  (setenv "GIT_PAGER" "cat"))
+
+(add-hook 'eshell-mode-hook #'my/eshell-setup-environment)
+
 (defun my/eshell-session-name (root name)
   "Return an unambiguous Eshell buffer name for ROOT and NAME."
   (format "*eshell:%s:%s*"

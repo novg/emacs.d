@@ -11,3 +11,15 @@
 (ert-deftest my/eshell-session-distinct-projects ()
   (should-not (equal (my/eshell-session-name "/tmp/a/project/" "build")
                      (my/eshell-session-name "/tmp/b/project/" "build"))))
+
+(ert-deftest my/eshell-git-pager-is-local ()
+  (let ((process-environment (copy-sequence process-environment)))
+    (setenv "GIT_PAGER" "less")
+    (with-temp-buffer
+      (my/eshell-setup-environment)
+      (should (local-variable-p 'process-environment))
+      (should (equal (getenv "GIT_PAGER") "cat")))
+    (should (equal (getenv "GIT_PAGER") "less"))))
+
+(ert-deftest my/eshell-git-pager-hook-installed ()
+  (should (memq #'my/eshell-setup-environment eshell-mode-hook)))

@@ -21,6 +21,9 @@ History: 10,000 entries, consecutive duplicates ignored, append on save.
 Existing history and aliases stay under the standard Eshell directory.
 Prompt: standard Eshell prompt, including its default nonzero exit status display.
 
+Git pager is disabled in Eshell via buffer-local `GIT_PAGER=cat`.
+Git output stays in the Eshell buffer; global Git settings are unchanged.
+
 ## Commands
 
 - root, project-info, project-doctor
