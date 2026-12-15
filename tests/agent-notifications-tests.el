@@ -79,12 +79,13 @@
       (should (eq focused frame)))))
 
 (ert-deftest my/agent-notifications-kwin-uses-pid-and-unloads-script ()
-  (let (calls script cleanup)
+  (let (calls script cleanup
+        (process-environment (cons "WAYLAND_DISPLAY=wayland-0" process-environment))
+        ;; Do not compile native trampolines for mocked primitives.
+        (native-comp-enable-subr-trampolines nil))
     (unwind-protect
         (cl-letf (((symbol-function 'window-system) (lambda (&rest _) 'pgtk))
-                  ((symbol-function 'getenv)
-                   (lambda (name &rest _) (when (equal name "WAYLAND_DISPLAY") "wayland-0")))
-                  ((symbol-function 'executable-find) (lambda (&rest _) "/usr/bin/qdbus6"))
+                   ((symbol-function 'executable-find) (lambda (&rest _) "/usr/bin/qdbus6"))
                   ((symbol-function 'call-process)
                    (lambda (_program _in _destination _display &rest args)
                      (push args calls)
