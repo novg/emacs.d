@@ -1,6 +1,6 @@
 # Agent-shell — памятка на каждый день
 
-Для нашей конфигурации `novg/emacs.d` (Emacs 30+, Claude Code, Codex, Antigravity, Magit).
+Для нашей конфигурации `novg/emacs.d` (Emacs 30+, Claude Code, Codex, Antigravity, OpenCode, Qwen Code, Magit).
 
 ## 1. Основные клавиши
 
@@ -21,7 +21,7 @@
 
 ## 2. Рабочее пространство
 
-Открой файл нужного проекта, затем `C-c a` и выбери Claude, Codex или Antigravity. Antigravity запускается через локальный `~/.local/bin/agy-proxy acp`; проверь `agy-proxy --version`, если запуск не удался.
+Открой файл нужного проекта, затем `C-c a` и выбери Claude, Codex, Antigravity, OpenCode или Qwen Code. Antigravity запускается через локальный `~/.local/bin/agy-proxy acp`; проверь `agy-proxy --version`, если запуск не удался.
 
 | Клавиши | Действие |
 |---|---|
@@ -61,6 +61,25 @@ CODEX_HOME="$HOME/.codex-cli" codex logout
 ```
 
 В отдельном `config.toml` установи `cli_auth_credentials_store = "file"` на верхнем уровне TOML. Не копируй токены и историю из Desktop. После смены аккаунта завершай старые ACP-процессы и создавай новую сессию. Не продолжай личные сессии под корпоративным аккаунтом: история внутри одного CLI-окружения сохраняется при смене аккаунта.
+
+### OpenCode и Qwen Code
+
+Оба запускаются через `C-c a` из каталога проекта; отдельные ACP-адаптеры не нужны. Проверены OpenCode 2.5.1, Qwen Code 0.30.0, Agent Shell 1.0.5.
+
+| Параметр | OpenCode | Qwen Code |
+|---|---|---|
+| Провайдер | Alibaba (international) | ModelStudio Standard |
+| Проверенные модели | qwen4-max, kimi-k3 | qwen4-max, kimi-k3 |
+| Контролируемый режим | Build с edit/shell → ask | Default |
+| Конфигурация MCP | ~/.config/opencode/opencode.json | ~/.qwen/settings.json |
+
+Авторизация Qwen ACP получает `DASHSCOPE_API_KEY` из окружения (источник: `~/.config/alma-dev/env`); OpenCode использует свою конфигурацию провайдера. Секреты не помещай в настройки или промпты. После изменения окружения перезапусти Emacs и агентские процессы.
+
+Для установки MCP используй `bash host/setup-agents.sh` из checkout alma-dev. Проверены Context7, Microsoft Learn и Roslyn Navigator. Команды `opencode mcp list` и `qwen mcp list` проверяют подключения без вызова модели. Context7 использует `CONTEXT7_API_KEY`.
+
+Оба агента обнаруживают `~/.agents/skills` автоматически. Для вызова скилла явно попроси агента применить его по имени. Внешним моделям могут быть доступны описания skills, данные проекта и результаты MCP: используй только разрешённые данные и проекты. Permission Transient не является границей конфиденциальности.
+
+Для коротких проверок выбирай Low, если доступен. Следи за Free Quota и Cost в Model Studio, оставляй Stop-on-Exhaust включённым. Индикатор контекста в заголовке — не остаток бесплатных токенов.
 
 ## 5. Настройки агента
 
@@ -149,6 +168,9 @@ Agent Shell отправляет уведомления KDE Plasma о завер
 - Ошибка `Permission denied` при создании `.agent-shell`: запусти новую сессию из файла рабочего проекта, а не системного каталога.
 - Не знаешь клавишу: `C-h k` и нужное сочетание; меню — `M-x agent-shell-help-menu`.
 - Ошибка 404 при установке пакета MELPA: `M-x package-refresh-contents`, затем повторить установку.
+
+- OpenCode 2.5.1: если первый `opencode mcp list` пуст, повтори через несколько секунд; не переустанавливай CLI сразу.
+- Qwen ACP: предупреждение `craft/drainMidTurnQueue` не мешало проверенным запросам; при реальном сбое проверь версии и журнал ACP.
 
 История агента может содержать рабочие данные: не включай `.agent-shell/` в коммиты.
 
