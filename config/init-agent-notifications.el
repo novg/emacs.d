@@ -123,7 +123,7 @@ Return non-nil if the script was successfully submitted."
          :transient nil
          :urgency urgency
          :timeout timeout
-         :actions '("default" "Open session" "open" "Open session")
+         :actions '("default" "Open session")
          :on-action (apply-partially #'my/agent-notifications-open buffer))
       (error (message "Agent Shell notification: %s"
                       (error-message-string err))))))
