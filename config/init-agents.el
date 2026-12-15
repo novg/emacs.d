@@ -48,6 +48,14 @@
                    (string-prefix-p "CODEX_HOME=" entry)))
                agent-shell-openai-codex-environment))))
 
+;; Use Model Studio credentials from the host environment for Qwen ACP.
+;; Keep the key out of the Emacs configuration and resolve it lazily.
+(with-eval-after-load 'agent-shell-qwen
+  (setq agent-shell-qwen-authentication
+        (agent-shell-qwen-make-authentication
+         :openai-api-key
+         (lambda () (getenv "DASHSCOPE_API_KEY")))))
+
 ;; Central list of Agent Shell sessions.  Load only when requested.
 (use-package agent-shell-manager
   :vc (:url "https://github.com/jethrokuan/agent-shell-manager" :rev :newest)
