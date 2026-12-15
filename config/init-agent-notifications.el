@@ -25,37 +25,41 @@
 (defun my/agent-notifications-kwin-activate ()
   "Activate an Emacs window by PID through KWin on KDE Wayland.
 Return non-nil if the script was successfully submitted."
-  (when (and (eq window-system 'pgtk)
-             (getenv "WAYLAND_DISPLAY")
-             (string-match-p "KDE" (or (getenv "XDG_CURRENT_DESKTOP") ""))
-             (executable-find "qdbus6"))
-    (let ((file nil)
+  (when (and (eq (window-system (selected-frame)) 'pgtk)
+             (getenv "WAYLAND_DISPLAY"))
+    (let ((default-directory temporary-file-directory)
+          (file nil)
           (name nil)
           (loaded nil))
       (condition-case err
           (unwind-protect
               (progn
+                (unless (executable-find "qdbus6")
+                  (error "qdbus6 not found in exec-path"))
                 (setq file (make-temp-file "emacs-agent-activation-" nil ".js")
                       name (file-name-base file))
                 (with-temp-file file
                   (insert (format
-                           "for (const w of workspace.windowList()) { if (w.pid === %d && String(w.resourceClass).toLowerCase().includes('emacs')) { w.minimized = false; workspace.activeWindow = w; break; } }\n"
+                           "for (const w of workspace.windowList()) { if (w.pid === %d) { w.minimized = false; workspace.activeWindow = w; break; } }\n"
                            (emacs-pid))))
                 (with-temp-buffer
                   (unless (eq 0 (call-process "qdbus6" nil t nil
                                              "org.kde.KWin" "/Scripting"
                                              "org.kde.kwin.Scripting.loadScript"
                                              file name))
-                    (error "KWin loadScript failed"))
+                    (error "KWin loadScript failed: %s" (buffer-string)))
                   (let ((id (string-trim (buffer-string))))
                     (unless (string-match-p "\\`[0-9]+\\'" id)
                       (error "Invalid KWin script ID: %s" id))
                     (setq loaded t)
-                    (unless (eq 0 (call-process "qdbus6" nil nil nil
+                    (erase-buffer)
+                    (unless (eq 0 (call-process "qdbus6" nil t nil
                                                "org.kde.KWin"
                                                (concat "/Scripting/Script" id)
                                                "org.kde.kwin.Script.run"))
-                      (error "KWin script run failed"))
+                      (error "KWin script run failed: %s" (buffer-string)))
+                    (message "Agent Shell KWin activation submitted: PID %d, script %s"
+                             (emacs-pid) id)
                     t)))
             (if loaded
                 ;; KWin executes scripts asynchronously; allow it to finish.
@@ -85,8 +89,24 @@ Return non-nil if the script was successfully submitted."
             (select-frame (window-frame window))
             (select-window window))
         (pop-to-buffer buffer))
+      ;; Defer activation until the notification D-Bus callback returns.
+      (run-at-time 0.1 nil #'my/agent-notifications-activate-frame
+                   (selected-frame)))))
+
+(defun my/agent-notifications-activate-frame (frame)
+  "Activate FRAME outside the notification D-Bus callback."
+  (when (frame-live-p frame)
+    (with-selected-frame frame
       (unless (my/agent-notifications-kwin-activate)
-        (select-frame-set-input-focus (selected-frame))))))
+        (message "Agent Shell: using native frame activation")
+        (select-frame-set-input-focus frame)))))
+
+(defun my/agent-notifications-test-activation ()
+  "Test frame activation after five seconds, independently of notifications."
+  (interactive)
+  (run-at-time 5 nil #'my/agent-notifications-activate-frame
+               (selected-frame))
+  (message "Switch to another application within five seconds."))
 
 (defun my/agent-notifications-send (buffer body urgency timeout)
   "Notify about BUFFER with BODY, URGENCY and TIMEOUT."
