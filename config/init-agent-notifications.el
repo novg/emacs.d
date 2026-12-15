@@ -58,8 +58,6 @@ Return non-nil if the script was successfully submitted."
                                                (concat "/Scripting/Script" id)
                                                "org.kde.kwin.Script.run"))
                       (error "KWin script run failed: %s" (buffer-string)))
-                    (message "Agent Shell KWin activation submitted: PID %d, script %s"
-                             (emacs-pid) id)
                     t)))
             (if loaded
                 ;; KWin executes scripts asynchronously; allow it to finish.
@@ -98,7 +96,6 @@ Return non-nil if the script was successfully submitted."
   (when (frame-live-p frame)
     (with-selected-frame frame
       (unless (my/agent-notifications-kwin-activate)
-        (message "Agent Shell: using native frame activation")
         (select-frame-set-input-focus frame)))))
 
 (defun my/agent-notifications-test-activation ()
