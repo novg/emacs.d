@@ -13,7 +13,9 @@ Emacs
 ├── Eglot -> host csharp-ls
 ├── Codex -> host codex -> mise Codex
 ├── Claude Code -> host Claude CLI
-└── Antigravity (agent-shell) -> agy-proxy acp -> mise agy
+├── Antigravity (agent-shell) -> agy-proxy acp -> mise agy
+├── OpenCode (agent-shell) -> opencode acp
+└── Qwen Code (agent-shell) -> qwen --acp
 
 Docker
 └── db / adminneo / saa / saa-front
@@ -221,6 +223,39 @@ command -v claude-agent-acp codex-acp
 ```
 
 Перезапусти Emacs. Открой файл проекта и вызови `M-x agent-shell`, затем выбери Claude или Codex. `C-u M-x agent-shell` создаёт новую сессию. Проверь, что оба адаптера доступны через `M-: (executable-find "claude-agent-acp")` и аналогично для `codex-acp`. При необходимости настрой аутентификацию согласно [документации agent-shell](https://github.com/xenodium/agent-shell); доступ по подписке и возможные расходы зависят от провайдера и адаптера.
+
+### OpenCode и Qwen Code (ACP)
+
+Проверено 15 декабря 2026 года: Agent Shell 1.0.5, OpenCode 2.5.1 и Qwen Code 0.30.0. Используются штатные модули agent-shell и команды `opencode acp`, `qwen --acp`; отдельные адаптеры не нужны. Установка CLI через mise:
+
+```sh
+mise use -g 'npm:opencode-ai@latest'
+mise use -g 'npm:@qwen-code/qwen-code@latest'
+mise reshim
+opencode --version
+qwen --version
+```
+
+В `alma-dev` CLI входят в общий toolchain; для опционального подключения MCP выполни из его checkout `bash host/setup-agents.sh` (или `bash bootstrap.sh --agents` при развёртывании).
+
+Для Alibaba Model Studio Standard (Singapore) добавь локально `DASHSCOPE_API_KEY` в `~/.config/alma-dev/env`. Qwen ACP использует `agent-shell-qwen-authentication` с отложенным чтением переменной через `:openai-api-key`; OAuth для этого сценария не нужен. OpenCode использует собственную конфигурацию провайдера Alibaba (international, не Alibaba CN). Не записывай ключи в Git или JSON с настройками. После изменения окружения перезапусти Emacs и агентские процессы.
+
+Открой учебный проект, нажми `C-c a` и выбери OpenCode или Qwen Code. Для модели и режима используй заголовок буфера или Manager (`C-c A`, `M` и `m`). Проверены qwen4-max и kimi-k3, в том числе Low. Для контролируемой работы OpenCode использует Build с правилами edit/shell → ask, Qwen — Default. Проверены запросы разрешений, diff, отказ, отложенные разрешения и уведомления. Не считай эти механизмы изоляцией данных.
+
+Глобальные MCP-конфиги: `~/.config/opencode/opencode.json` (с учётом XDG_CONFIG_HOME) и `~/.qwen/settings.json`. Проверены Context7, Microsoft Learn и Roslyn Navigator; Context7 получает ключ из `CONTEXT7_API_KEY`. Оба агента обнаруживают общие skills в `~/.agents/skills` без дополнительных симлинков. Перед использованием внешних моделей проверяй доступность корпоративных skills, MCP и данных: разрешение редактирования не предотвращает передачу контекста провайдеру. Используй только одобренные проекты и данные.
+
+В OpenCode 2.5.1 первый `opencode mcp list` в новом каталоге иногда показывает пустой список; повтори проверку через несколько секунд. Qwen ACP может выдавать предупреждение `craft/drainMidTurnQueue`, не препятствовавшее проверенным сценариям. Причины этих особенностей окончательно не установлены.
+
+Для контроля расходов проверяй Free Quota и Cost в Model Studio и оставляй Stop-on-Exhaust включённым для моделей с бесплатной квотой. Контекст в заголовке Agent Shell не является остатком квоты. Для независимых задач создавай новые сессии.
+
+Регрессионные тесты авторизации без сетевых запросов:
+
+```sh
+emacs -Q --batch -L config \
+  --eval '(progn (require (quote package)) (package-initialize))' \
+  -l tests/agent-auth-tests.el \
+  -f ert-run-tests-batch-and-exit
+```
 
 ### Agent Shell Manager
 
