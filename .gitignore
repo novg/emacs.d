@@ -10,6 +10,7 @@ tutorial/
 tramp
 url/
 .agent-shell/
+/agent-shell/
 agent/
 node_modules/
 /eshell/
