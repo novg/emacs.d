@@ -22,6 +22,59 @@
               (eq (frame-focus-state (window-frame window)) t))
             (get-buffer-window-list buffer nil t)))
 
+(defun my/agent-notifications-kwin-activate ()
+  "Activate an Emacs window by PID through KWin on KDE Wayland.
+Return non-nil if the script was successfully submitted."
+  (when (and (eq window-system 'pgtk)
+             (getenv "WAYLAND_DISPLAY")
+             (string-match-p "KDE" (or (getenv "XDG_CURRENT_DESKTOP") ""))
+             (executable-find "qdbus6"))
+    (let ((file nil)
+          (name nil)
+          (loaded nil))
+      (condition-case err
+          (unwind-protect
+              (progn
+                (setq file (make-temp-file "emacs-agent-activation-" nil ".js")
+                      name (file-name-base file))
+                (with-temp-file file
+                  (insert (format
+                           "for (const w of workspace.windowList()) { if (w.pid === %d && String(w.resourceClass).toLowerCase().includes('emacs')) { w.minimized = false; workspace.activeWindow = w; break; } }\n"
+                           (emacs-pid))))
+                (with-temp-buffer
+                  (unless (eq 0 (call-process "qdbus6" nil t nil
+                                             "org.kde.KWin" "/Scripting"
+                                             "org.kde.kwin.Scripting.loadScript"
+                                             file name))
+                    (error "KWin loadScript failed"))
+                  (let ((id (string-trim (buffer-string))))
+                    (unless (string-match-p "\\`[0-9]+\\'" id)
+                      (error "Invalid KWin script ID: %s" id))
+                    (setq loaded t)
+                    (unless (eq 0 (call-process "qdbus6" nil nil nil
+                                               "org.kde.KWin"
+                                               (concat "/Scripting/Script" id)
+                                               "org.kde.kwin.Script.run"))
+                      (error "KWin script run failed"))
+                    t)))
+            (if loaded
+                ;; KWin executes scripts asynchronously; allow it to finish.
+                (run-at-time
+                 2 nil
+                 (lambda (script-name script-file)
+                   (unwind-protect
+                       (ignore-errors
+                         (call-process "qdbus6" nil nil nil
+                                       "org.kde.KWin" "/Scripting"
+                                       "org.kde.kwin.Scripting.unloadScript"
+                                       script-name))
+                     (ignore-errors (delete-file script-file))))
+                 name file)
+              (when file (ignore-errors (delete-file file)))))
+        (error (message "Agent Shell KWin activation: %s"
+                        (error-message-string err))
+               nil)))))
+
 (defun my/agent-notifications-open (buffer _id action)
   "Open BUFFER when notification ACTION is selected."
   (when (and (member action '("default" "open"))
@@ -29,9 +82,10 @@
     (let ((window (get-buffer-window buffer t)))
       (if window
           (progn
-            (select-frame-set-input-focus (window-frame window))
+            (select-frame (window-frame window))
             (select-window window))
-        (pop-to-buffer buffer)
+        (pop-to-buffer buffer))
+      (unless (my/agent-notifications-kwin-activate)
         (select-frame-set-input-focus (selected-frame))))))
 
 (defun my/agent-notifications-send (buffer body urgency timeout)
