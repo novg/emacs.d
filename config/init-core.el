@@ -40,10 +40,14 @@
     (error nil)))
 
 ;;;; Editor appearance
-(when (display-graphic-p)
-  (tool-bar-mode 0) ;; disable tool bar
-  (menu-bar-mode 0) ;; disable menu bar
-  (scroll-bar-mode 0)) ;; disable scroll bar
+
+(defvar my/frame-bars-initialized nil)
+
+(unless my/frame-bars-initialized
+  (tool-bar-mode -1)
+  (menu-bar-mode -1)
+  (scroll-bar-mode -1)
+  (setq my/frame-bars-initialized t))
 
 (setq inhibit-startup-screen t) ;; disable startup screen
 ;; (setq frame-title-format "GNU Emacs: %b")
