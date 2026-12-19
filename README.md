@@ -32,7 +32,7 @@ Toolchain и инфраструктуру предоставляет `novg/alma-
 
 | Модуль | Назначение |
 | --- | --- |
-| `config/init-core.el` | Окружение хоста, базовые настройки, кеш, package.el и custom.el |
+| `config/init-core.el` | Окружение хоста, базовые настройки, кеш, package.el, custom.el и Emacs Server |
 | `config/init-completion.el` | Completion и поиск |
 | `config/init-ui.el` | Темы и иконки |
 | `config/init-dired.el` | Dired и Git-статусы |
@@ -52,6 +52,12 @@ Toolchain и инфраструктуру предоставляет `novg/alma-
 | `config/init-packages.el` | Обслуживание и резервное копирование пакетов |
 
 При добавлении модуля зарегистрируй его через `require` в `init.el` и заверши файл соответствующим `provide`. Не меняй порядок загрузки без проверки зависимостей.
+
+## Emacs Server
+
+При интерактивном запуске Emacs запускает сервер на стандартном локальном Unix-сокете, если сервер ещё не работает. В режиме `--daemon` сервер запускает сам Emacs. В режиме `--batch` автозапуск отключён.
+
+Проверить подключение можно командой `emacsclient --eval '(emacs-pid)'`. Команда `emacsclient -c -n` открывает новый фрейм и сразу возвращает управление терминалу.
 
 ## Requirements
 

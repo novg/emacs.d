@@ -120,5 +120,16 @@
 (when (file-exists-p custom-file)
   (load custom-file nil 'nomessage))
 
+;;;; Emacs Server
+
+(defun my/start-emacs-server ()
+  "Start Emacs Server in interactive non-daemon sessions."
+  (unless (or noninteractive (daemonp))
+    (require 'server)
+    (unless (server-running-p)
+      (server-start))))
+
+(add-hook 'emacs-startup-hook #'my/start-emacs-server)
+
 (provide 'init-core)
 ;;; init-core.el ends here
