@@ -24,6 +24,11 @@
   :ensure t
   :hook (prog-mode . rainbow-delimiters-mode))
 
+(use-package emacs-everywhere
+  :ensure t
+  :autoload emacs-everywhere
+  :commands emacs-everywhere-check-health)
+
 ;;;; Built-in editing and workspace tools
 
 (winner-mode 1)
