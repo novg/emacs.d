@@ -27,7 +27,9 @@
 (use-package emacs-everywhere
   :ensure t
   :autoload emacs-everywhere
-  :commands emacs-everywhere-check-health)
+  :commands emacs-everywhere-check-health
+  :custom
+  (emacs-everywhere-major-mode-function #'markdown-mode))
 
 ;;;; Built-in editing and workspace tools
 

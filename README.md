@@ -251,6 +251,10 @@ emacs -Q --batch -L config \
 самостоятельно. В проверенном окружении он использует dotool для вставки,
 wl-copy для копирования и kdotool для работы с окнами.
 
+По умолчанию Emacs Everywhere открывает временный буфер в режиме Markdown
+(`markdown-mode`) вместо Org. Действуют существующие настройки Markdown
+из `config/init-markdown.el`.
+
 ### Системные зависимости
 
 Установите wl-clipboard, Pandoc, kdotool и инструменты сборки dotool.
@@ -310,8 +314,9 @@ KERNEL=="uinput", GROUP="uinput", MODE="0620", OPTIONS+="static_node=uinput"
 `(mapcar #'executable-find '("dotool" "wl-copy" "kdotool" "pandoc"))`.
 Значение `nil` означает, что соответствующая программа не найдена.
 
-Установите курсор в поле ввода. Из внешнего приложения вызовите
-существующий Emacs Server, сохранив фокус в целевом окне.
+Установите курсор в поле ввода и нажмите глобальное сочетание KDE `Meta+E`.
+Для вызова Emacs Everywhere через запущенный Emacs Server можно также
+выполнить команду, сохранив фокус в целевом окне.
 
 ```sh
 emacsclient --eval '(emacs-everywhere)'

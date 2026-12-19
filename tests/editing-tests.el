@@ -23,7 +23,11 @@
                   (should-not (featurep 'emacs-everywhere))
                   (dolist (command '(emacs-everywhere emacs-everywhere-check-health))
                     (should (fboundp command))
-                    (should (autoloadp (symbol-function command)))))))))
+                    (should (autoloadp (symbol-function command))))
+                  (require 'emacs-everywhere)
+                  (with-temp-buffer
+                    (emacs-everywhere-apply-major-mode)
+                    (should (eq major-mode 'markdown-mode))))))))
         (unless (equal status 0)
           (ert-fail (buffer-string)))))))
 
