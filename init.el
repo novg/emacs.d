@@ -12,6 +12,7 @@
 (require 'init-diff-hl)
 (require 'init-markdown)
 (require 'init-navigation)
+(require 'init-keyboard)
 (require 'init-editing)
 (require 'init-git)
 (require 'init-blame)
