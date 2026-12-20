@@ -31,6 +31,31 @@
         (unless (equal status 0)
           (ert-fail (buffer-string)))))))
 
+(ert-deftest my/editing-keeps-standard-scroll-in-graphical-startup ()
+  (let ((config (file-name-directory (locate-library "init-editing"))))
+    (with-temp-buffer
+      (let ((status
+             (call-process
+              (expand-file-name invocation-name invocation-directory)
+              nil t nil "-Q" "--batch" "-L" config "--eval"
+              (prin1-to-string
+               '(progn
+                  (require 'package)
+                  (package-initialize)
+                  (require 'use-package)
+                  (require 'cl-lib)
+                  (require 'ert)
+                  (defvar my/cache-directory temporary-file-directory)
+                  (cl-letf (((symbol-function 'display-graphic-p)
+                             (lambda (&optional _) t)))
+                    (require 'init-editing))
+                  (should-not (bound-and-true-p pixel-scroll-precision-mode))
+                  (should-not (bound-and-true-p pixel-scroll-mode))
+                  (should (eq (key-binding (kbd "<next>")) 'scroll-up-command))
+                  (should (eq (key-binding (kbd "<prior>")) 'scroll-down-command)))))))
+        (unless (equal status 0)
+          (ert-fail (buffer-string)))))))
+
 (ert-deftest my/reverse-im-russian-shortcuts ()
   ;; Loading these modules changes global modes and the function-key-map parent.
   (let ((config (file-name-directory (locate-library "init-editing"))))

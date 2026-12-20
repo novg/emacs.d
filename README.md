@@ -294,8 +294,14 @@ emacs -Q --batch -L config \
 - Wgrep: редактирование экспортированных результатов поиска.
 - Undo-fu и Undo-fu-session: отмена, повтор и сохранение истории отмены в ~/.cache/emacs/undo/.
 - Indent Bars и Rainbow Delimiters: визуальные подсказки в программных буферах.
-- Встроенные Winner, Repeat, Save Place, Electric Pair, Show Paren, Pixel Scroll Precision и Tab Bar.
-- Electric Pair включается локально в программных буферах, плавная прокрутка — только в графическом Emacs.
+- Встроенные Winner, Repeat, Save Place, Electric Pair, Show Paren и Tab Bar.
+- Electric Pair включается локально в программных буферах.
+- В обычном Emacs и клиентах Daemon колесо использует штатную построчную
+  прокрутку и её модификаторы. В проверке Emacs 30.1 PGTK обычная мышь
+  прокручивала 1–2 строки. Pixel Scroll Precision с типовой интерполяцией
+  давал заметно больший шаг, а при уменьшении шага плавность визуально
+  не улучшилась. Анимация Pixel Scroll выглядела прерывистой, поэтому
+  оба режима в конфигурации выключены по умолчанию.
 
 | Клавиши | Действие |
 | --- | --- |
