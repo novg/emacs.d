@@ -1,5 +1,7 @@
 ;;; init-modeline.el --- modeline configuration -*- lexical-binding: t; -*-
 
+(require 'seq)
+
 ;; Display repository branches even in buffers without a visited file.
 (defvar-local my/modeline-git-branch nil)
 (defvar my/modeline-git-branch-timer nil)
@@ -20,10 +22,22 @@
                                     "rev-parse" "--short" "HEAD"))
             (concat "HEAD@" (string-trim (buffer-string))))))))))
 
+(defun my/modeline-user-windows ()
+  "Return non-minibuffer windows of visible or minimized user frames.
+Enumerate frames explicitly because `window-list-1' with `visible'
+only considers the selected terminal in Emacs 30.1."
+  (seq-mapcat
+   (lambda (frame)
+     (when (and (frame-visible-p frame)
+                (not (frame-parent frame))
+                (not (equal (terminal-name frame) "initial_terminal")))
+       (window-list frame 'no-minibuf)))
+   (frame-list)))
+
 (defun my/modeline-refresh-git-branches (&rest _)
-  "Refresh cached repository branches for visible buffers."
+  "Refresh Git branches on visible and minimized user frames across terminals."
   (let ((cache (make-hash-table :test #'equal)))
-    (dolist (window (window-list-1 nil 'no-minibuf 'visible))
+    (dolist (window (my/modeline-user-windows))
       (with-current-buffer (window-buffer window)
         (let* ((directory default-directory)
                (root (and directory (not (file-remote-p directory))
