@@ -8,31 +8,36 @@
   (unless custom-enabled-themes
     (load-theme 'modus-operandi t)))
 
-;; Use Emacs-rendered tooltips on PGTK (native Wayland).
-(when (eq window-system 'pgtk)
-  (require 'tooltip)
-  (require 'color)
-  (setq use-system-tooltips nil)
-  (defun my/ui-style-tooltips (&rest _)
-    "Match native tooltip colors to the active theme."
-    (let ((background
-           (color-lighten-name
-            (face-background 'default nil t)
-            (if (eq (frame-parameter nil 'background-mode) 'dark)
-                8 -4))))
-      (set-face-attribute 'tooltip nil
-                          :inherit 'default
-                          :background background
-                          :foreground (face-foreground 'default nil t)
-                          :family (face-attribute 'default :family nil t)
-                          :height 1.0)
-      ;; On PGTK the internal border acts as padding, not an outline.
-      (set-face-attribute 'internal-border nil :background background)
+(require 'tooltip)
+(require 'color)
+
+(defface my/ui-tooltip-frame-colors '((t nil))
+  "Leave the tooltip frame colors to its explicit parameters.")
+
+(defun my/ui-show-pgtk-tooltip (show text &optional echo text-face default-face)
+  "Style the tooltip for the frame where SHOW will display it."
+  (if (or echo (not (eq (window-system) 'pgtk)))
+      (funcall show text echo text-face default-face)
+    (let* ((background (color-lighten-name
+                        (face-background 'default nil t)
+                        (if (eq (frame-parameter nil 'background-mode) 'dark)
+                            8 -4)))
+           (foreground (face-foreground 'default nil t))
+           (family (face-attribute 'default :family nil t))
+           (use-system-tooltips nil)
+           (tooltip-frame-parameters (copy-tree tooltip-frame-parameters)))
       (setf (alist-get 'internal-border-width tooltip-frame-parameters) 12
-            (alist-get 'border-width tooltip-frame-parameters) 1)))
-  (add-hook 'enable-theme-functions #'my/ui-style-tooltips)
-  (add-hook 'disable-theme-functions #'my/ui-style-tooltips)
-  (my/ui-style-tooltips))
+            (alist-get 'border-width tooltip-frame-parameters) 1
+            (alist-get 'background-color tooltip-frame-parameters) background
+            (alist-get 'foreground-color tooltip-frame-parameters) foreground
+            (alist-get 'border-color tooltip-frame-parameters) foreground)
+      (funcall show text echo
+               (or text-face
+                   (list :inherit 'default :height 1.0 :family family
+                         :background background :foreground foreground))
+               (or default-face 'my/ui-tooltip-frame-colors)))))
+
+(advice-add 'tooltip-show :around #'my/ui-show-pgtk-tooltip)
 
 (use-package nerd-icons
   :ensure t)
