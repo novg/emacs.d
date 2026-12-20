@@ -55,7 +55,7 @@
   :ensure t
   :demand t
   :custom
-  (doom-modeline-icon (display-graphic-p))
+  (doom-modeline-height 22)
   (doom-modeline-vcs-max-length 50)
   :config
   ;; Use a dedicated segment rather than global-mode-string, which may
