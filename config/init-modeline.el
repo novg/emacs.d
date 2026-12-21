@@ -34,6 +34,16 @@ only considers the selected terminal in Emacs 30.1."
        (window-list frame 'no-minibuf)))
    (frame-list)))
 
+(defun my/modeline-vc-branch-current-p (branch)
+  "Return non-nil if Git VC already displays BRANCH."
+  (let ((name (doom-modeline-vcs-name)))
+    (or (equal branch name)
+        ;; Emacs 30 shows seven hex digits, Git uses core.abbrev.
+        (and (string-match-p "\\`HEAD@[[:xdigit:]]+\\'" branch)
+             name (string-match-p "\\`[[:xdigit:]]\\{7\\}\\'" name)
+             (or (string-prefix-p name (substring branch 5))
+                 (string-prefix-p (substring branch 5) name))))))
+
 (defun my/modeline-refresh-git-branches (&rest _)
   "Refresh Git branches on visible and minimized user frames across terminals."
   (let ((cache (make-hash-table :test #'equal)))
@@ -48,8 +58,23 @@ only considers the selected terminal in Emacs 30.1."
                                (puthash root (my/modeline-read-git-branch root) cache)
                              cached)))))
           (unless (equal branch my/modeline-git-branch)
-            (setq my/modeline-git-branch branch)
-            (force-mode-line-update)))))))
+            ;; Commit the cache only after VC succeeds, so a failed
+            ;; buffer is retried on the next pass.
+            (let ((old-mode vc-mode))
+              (condition-case err
+                  (progn
+                    (when (and branch buffer-file-name vc-mode
+                               (not (file-remote-p buffer-file-name))
+                               (eq (vc-backend buffer-file-name) 'Git)
+                               (not (my/modeline-vc-branch-current-p branch)))
+                      (vc-refresh-state))
+                    (setq my/modeline-git-branch branch)
+                    (force-mode-line-update))
+                (error
+                 ;; vc-refresh-state clears vc-mode before probing Git.
+                 (setq vc-mode old-mode)
+                 (message "Modeline VC (%s): %s" (buffer-name)
+                          (error-message-string err)))))))))))
 
 (defun my/modeline-git-branch-display ()
   "Provide a branch when the standard Doom VCS segment is unavailable."

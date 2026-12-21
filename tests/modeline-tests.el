@@ -22,6 +22,7 @@
                   (should-not (display-graphic-p))
                   (require 'init-modeline)
                   (should doom-modeline-icon)
+                  (should (fboundp (quote doom-modeline-vcs-name)))
                   (should (= doom-modeline-height 22))
                   (let ((timer my/modeline-git-branch-timer))
                     (load "init-modeline" nil t)
@@ -116,6 +117,81 @@
           (should (eq (selected-frame) frame))
           (should (eq (selected-window) window))
           (should (eq (current-buffer) buffer)))))))
+
+(defun my/modeline-test-vc-count (cached branch mode &optional file backend)
+  "Count VC refreshes over two passes for a simulated file."
+  (my/with-modeline-frames '(gui) 'gui
+    (with-current-buffer (alist-get 'gui buffers)
+      (let ((calls 0))
+        (setq my/modeline-git-branch cached
+              buffer-file-name (unless (eq file 'none) (or file "/repo/file"))
+              vc-mode mode)
+        (cl-letf (((symbol-function 'my/modeline-read-git-branch) (lambda (_) branch))
+                  ((symbol-function 'vc-backend) (lambda (_) (or backend 'Git)))
+                  ((symbol-function 'vc-refresh-state)
+                   (lambda () (cl-incf calls))))
+          (dotimes (_ 2) (my/modeline-refresh-git-branches))
+          (should (equal branch my/modeline-git-branch))
+          calls)))))
+
+(ert-deftest my/modeline-refreshes-stale-git-once ()
+  (should (= 1 (my/modeline-test-vc-count "old" "main" " Git-old"))))
+
+(ert-deftest my/modeline-refreshes-cold-stale-git ()
+  (should (= 1 (my/modeline-test-vc-count nil "main" " Git:old"))))
+
+(ert-deftest my/modeline-skips-current-vc ()
+  (should (zerop (my/modeline-test-vc-count "old" "main" " Git:main")))
+  (should (zerop (my/modeline-test-vc-count nil "main" " Git-main"))))
+
+(ert-deftest my/modeline-skips-unchanged-cache ()
+  (should (zerop (my/modeline-test-vc-count "main" "main" " Git-old"))))
+
+(ert-deftest my/modeline-skips-missing-branch ()
+  (should (zerop (my/modeline-test-vc-count "old" nil " Git-old"))))
+
+(ert-deftest my/modeline-skips-nonfile ()
+  (should (zerop (my/modeline-test-vc-count nil "main" " Git-old" 'none))))
+
+(ert-deftest my/modeline-skips-inactive-vc ()
+  (should (zerop (my/modeline-test-vc-count nil "main" nil))))
+
+(ert-deftest my/modeline-skips-remote-file-with-local-directory ()
+  (should (zerop (my/modeline-test-vc-count nil "main" " Git-old"
+                                            "/ssh:example.invalid:/file"))))
+
+(ert-deftest my/modeline-skips-other-backend ()
+  (should (zerop (my/modeline-test-vc-count nil "main" " Hg-old" nil 'Hg))))
+
+(ert-deftest my/modeline-detached-head ()
+  (should (zerop (my/modeline-test-vc-count nil "HEAD@abcdef123" " Git-abcdef1")))
+  (should (= 1 (my/modeline-test-vc-count "main" "HEAD@abcdef1" " Git-main")))
+  (should (= 1 (my/modeline-test-vc-count "HEAD@abcdef1" "main" " Git-abcdef1"))))
+
+(ert-deftest my/modeline-retries-failed-vc-and-continues ()
+  (my/with-modeline-frames '(gui tty) 'gui
+    (let ((first (alist-get 'gui buffers)) calls)
+      (dolist (entry buffers)
+        (with-current-buffer (cdr entry)
+          (setq buffer-file-name "/repo/file" vc-mode " Git-old"
+                my/modeline-git-branch "old")))
+      (cl-letf (((symbol-function 'vc-backend) (lambda (_) 'Git))
+                ((symbol-function 'vc-refresh-state)
+                 (lambda ()
+                   (push (current-buffer) calls)
+                   (setq vc-mode nil)
+                   (when (= 1 (length calls)) (error "VC failed"))
+                   (setq vc-mode " Git-main"))))
+        (my/modeline-refresh-git-branches)
+        (should (equal calls (list (alist-get 'tty buffers) first)))
+        (should (equal " Git-old" (buffer-local-value 'vc-mode first)))
+        (should (equal "main" (buffer-local-value 'my/modeline-git-branch
+                                                  (alist-get 'tty buffers))))
+        (my/modeline-refresh-git-branches)
+        (my/modeline-refresh-git-branches)
+        (should (= 3 (length calls)))
+        (should (eq first (car calls)))
+        (should (equal " Git-main" (buffer-local-value 'vc-mode first)))))))
 
 (provide 'modeline-tests)
 ;;; modeline-tests.el ends here
