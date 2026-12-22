@@ -8,6 +8,60 @@
 (cl-letf (((symbol-function 'package-refresh-contents) #'ignore))
   (require 'init-core))
 
+(defmacro my/with-test-paths (path exec &rest body)
+  "Run BODY with isolated search paths and three existing tool directories."
+  (declare (indent 2))
+  `(let* ((process-environment (copy-sequence process-environment))
+          (exec-path ,exec)
+          (dirs (mapcar #'expand-file-name
+                         '("~/.local/bin" "~/.local/share/mise/shims" "~/.dotnet/tools"))))
+     (setenv "PATH" ,path)
+     (cl-letf (((symbol-function 'file-directory-p)
+                (lambda (dir) (member dir dirs))))
+       (my/setup-executable-paths)
+       ,@body)))
+
+(ert-deftest my/paths-priority ()
+  (my/with-test-paths (expand-file-name "~/.local/share/mise/shims")
+      (list (expand-file-name "~/.dotnet/tools"))
+    (should (equal exec-path dirs))
+    (should (equal (getenv "PATH") (string-join dirs path-separator)))))
+
+(ert-deftest my/paths-deduplicate ()
+  (let ((tools (expand-file-name "~/.dotnet/tools")))
+    (my/with-test-paths (concat tools "/:" tools ":/bin/:/bin") (list (concat tools "/") tools)
+      (should (equal exec-path dirs))
+      (should (equal (getenv "PATH") (concat (string-join dirs path-separator) ":/bin/"))))))
+
+(ert-deftest my/paths-idempotent ()
+  (my/with-test-paths "/bin:rel:" '("/bin" nil)
+    (let ((before (copy-sequence exec-path))
+          (path (getenv "PATH")))
+      (my/setup-executable-paths)
+      (should (equal exec-path before))
+      (should (equal (getenv "PATH") path)))))
+
+(ert-deftest my/paths-missing-directory ()
+  (let ((process-environment (copy-sequence process-environment))
+        (exec-path '("/bin"))
+        (bin (expand-file-name "~/.local/bin")))
+    (setenv "PATH" "/usr/bin")
+    (cl-letf (((symbol-function 'file-directory-p) (lambda (dir) (equal dir bin))))
+      (my/setup-executable-paths))
+    (should (equal exec-path (list bin "/bin")))
+    (should (equal (getenv "PATH") (concat bin ":/usr/bin")))))
+
+(ert-deftest my/paths-preserve-other-entries ()
+  (my/with-test-paths "/usr/bin::./tools:../bin:/bin" '("/usr/bin" nil "./tools" "../bin" "/bin")
+    (should (equal (getenv "PATH")
+                   (concat (string-join dirs path-separator) ":/usr/bin::./tools:../bin:/bin")))
+    (should (equal exec-path (append dirs '("/usr/bin" nil "./tools" "../bin" "/bin"))))))
+
+(ert-deftest my/paths-preserve-exec-directory ()
+  (my/with-test-paths "/bin" (list "/bin" exec-directory)
+    (should (equal exec-path (append dirs (list "/bin" exec-directory))))
+    (should-not (member exec-directory (split-string (getenv "PATH") path-separator)))))
+
 (ert-deftest my/server-startup-hook ()
   (should (memq #'my/start-emacs-server emacs-startup-hook)))
 

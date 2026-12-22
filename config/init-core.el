@@ -2,6 +2,7 @@
 
 (require 'package)
 (require 'project)
+(require 'seq)
 (require 'subr-x)
 
 ;;;; Host environment
@@ -19,12 +20,23 @@
 
 (my/load-dotenv (expand-file-name "~/.config/alma-dev/env"))
 
-(dolist (dir (list (expand-file-name "~/.local/bin")
-                   (expand-file-name "~/.local/share/mise/shims")
-                   (expand-file-name "~/.dotnet/tools")))
-  (when (file-directory-p dir)
-    (add-to-list 'exec-path dir)
-    (setenv "PATH" (concat dir path-separator (or (getenv "PATH") "")))))
+(defun my/setup-executable-paths ()
+  "Prefer local tools in both search paths without resolving symlinks."
+  (let* ((dirs (seq-filter #'file-directory-p
+                           (mapcar #'expand-file-name
+                                   '("~/.local/bin"
+                                     "~/.local/share/mise/shims"
+                                     "~/.dotnet/tools"))))
+         (path (when-let ((value (getenv "PATH")))
+                 (split-string value path-separator)))
+         (same-dir (lambda (a b)
+                     (equal (and a (directory-file-name a))
+                            (and b (directory-file-name b))))))
+    (setq exec-path (seq-uniq (append dirs exec-path) same-dir))
+    (setenv "PATH" (string-join (seq-uniq (append dirs path) same-dir)
+                                path-separator))))
+
+(my/setup-executable-paths)
 
 (setenv "DOTNET_ROOT" (expand-file-name "~/.local/share/mise/dotnet-root"))
 (when (file-readable-p "/etc/ssl/certs/ca-certificates.crt")
