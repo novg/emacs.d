@@ -1,5 +1,7 @@
 ;;; init-modeline.el --- modeline configuration -*- lexical-binding: t; -*-
 
+(require 'seq)
+
 ;; Display repository branches even in buffers without a visited file.
 (defvar-local my/modeline-git-branch nil)
 (defvar my/modeline-git-branch-timer nil)
@@ -20,10 +22,32 @@
                                     "rev-parse" "--short" "HEAD"))
             (concat "HEAD@" (string-trim (buffer-string))))))))))
 
+(defun my/modeline-user-windows ()
+  "Return non-minibuffer windows of visible or minimized user frames.
+Enumerate frames explicitly because `window-list-1' with `visible'
+only considers the selected terminal in Emacs 30.1."
+  (seq-mapcat
+   (lambda (frame)
+     (when (and (frame-visible-p frame)
+                (not (frame-parent frame))
+                (not (equal (terminal-name frame) "initial_terminal")))
+       (window-list frame 'no-minibuf)))
+   (frame-list)))
+
+(defun my/modeline-vc-branch-current-p (branch)
+  "Return non-nil if Git VC already displays BRANCH."
+  (let ((name (doom-modeline-vcs-name)))
+    (or (equal branch name)
+        ;; Emacs 30 shows seven hex digits, Git uses core.abbrev.
+        (and (string-match-p "\\`HEAD@[[:xdigit:]]+\\'" branch)
+             name (string-match-p "\\`[[:xdigit:]]\\{7\\}\\'" name)
+             (or (string-prefix-p name (substring branch 5))
+                 (string-prefix-p (substring branch 5) name))))))
+
 (defun my/modeline-refresh-git-branches (&rest _)
-  "Refresh cached repository branches for visible buffers."
+  "Refresh Git branches on visible and minimized user frames across terminals."
   (let ((cache (make-hash-table :test #'equal)))
-    (dolist (window (window-list-1 nil 'no-minibuf 'visible))
+    (dolist (window (my/modeline-user-windows))
       (with-current-buffer (window-buffer window)
         (let* ((directory default-directory)
                (root (and directory (not (file-remote-p directory))
@@ -34,8 +58,23 @@
                                (puthash root (my/modeline-read-git-branch root) cache)
                              cached)))))
           (unless (equal branch my/modeline-git-branch)
-            (setq my/modeline-git-branch branch)
-            (force-mode-line-update)))))))
+            ;; Commit the cache only after VC succeeds, so a failed
+            ;; buffer is retried on the next pass.
+            (let ((old-mode vc-mode))
+              (condition-case err
+                  (progn
+                    (when (and branch buffer-file-name vc-mode
+                               (not (file-remote-p buffer-file-name))
+                               (eq (vc-backend buffer-file-name) 'Git)
+                               (not (my/modeline-vc-branch-current-p branch)))
+                      (vc-refresh-state))
+                    (setq my/modeline-git-branch branch)
+                    (force-mode-line-update))
+                (error
+                 ;; vc-refresh-state clears vc-mode before probing Git.
+                 (setq vc-mode old-mode)
+                 (message "Modeline VC (%s): %s" (buffer-name)
+                          (error-message-string err)))))))))))
 
 (defun my/modeline-git-branch-display ()
   "Provide a branch when the standard Doom VCS segment is unavailable."
@@ -55,7 +94,7 @@
   :ensure t
   :demand t
   :custom
-  (doom-modeline-icon (display-graphic-p))
+  (doom-modeline-height 22)
   (doom-modeline-vcs-max-length 50)
   :config
   ;; Use a dedicated segment rather than global-mode-string, which may

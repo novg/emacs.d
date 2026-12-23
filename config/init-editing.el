@@ -43,9 +43,6 @@
 (add-hook 'prog-mode-hook #'electric-pair-local-mode)
 (show-paren-mode 1)
 
-(when (display-graphic-p)
-  (pixel-scroll-precision-mode 1))
-
 (tab-bar-mode 1)
 
 (provide 'init-editing)
