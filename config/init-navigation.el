@@ -10,7 +10,9 @@
 
 (use-package ace-window
   :ensure t
-  :bind ("M-o" . ace-window))
+  :bind ("M-o" . ace-window)
+  :custom
+  (aw-scope 'frame))
 
 (use-package wgrep
   :ensure t
