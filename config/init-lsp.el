@@ -2,10 +2,19 @@
 
 ;;;; C#
 
+(defun my/csharp-eglot-ensure ()
+  "Start Eglot except for Roslyn-generated metadata sources."
+  (unless (and buffer-file-name
+               (string-prefix-p
+                (expand-file-name "MetadataAsSource/"
+                                  temporary-file-directory)
+                buffer-file-name))
+    (eglot-ensure)))
+
 (use-package csharp-mode
   :ensure t
   :mode "\\.cs\\'"
-  :hook (csharp-mode . eglot-ensure))
+  :hook (csharp-mode . my/csharp-eglot-ensure))
 
 (with-eval-after-load 'eglot
   (add-to-list 'eglot-server-programs
