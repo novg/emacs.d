@@ -19,6 +19,18 @@
   :ensure t
   :hook (dired-mode . nerd-icons-dired-mode))
 
+(use-package dired-subtree
+  :ensure t
+  :after dired
+  :bind (:map dired-mode-map
+              ("TAB" . dired-subtree-toggle)))
+
+(use-package dired-sidebar
+  :ensure t
+  :commands (dired-sidebar-toggle-sidebar)
+  :custom
+  (dired-sidebar-theme 'none))
+
 ;; Show an explicit Git status immediately before filenames in Dired.
 (defface my/dired-git-modified-face
   '((t (:inherit warning :weight bold)))
