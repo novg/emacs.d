@@ -1,6 +1,7 @@
 ;;; init-tasks.el --- local Tracker task commands -*- lexical-binding: t; -*-
 
 (require 'cl-lib)
+(require 'seq)
 (require 'transient)
 (require 'dired)
 
@@ -12,8 +13,38 @@
 (defun my/task--root ()
   (when (file-remote-p default-directory)
     (user-error "Task commands require a local Git repository"))
-  (or (locate-dominating-file default-directory ".git")
-      (user-error "Not in a Git repository")))
+  (with-temp-buffer
+    (unless (eq 0 (process-file "git" nil '(t nil) nil "rev-parse" "--show-toplevel"))
+      (user-error "Not in a Git repository"))
+    (file-name-as-directory
+     (file-truename (string-trim-right (buffer-string) "\n")))))
+
+(defun my/task--workflows-root (repository-root)
+  "Find the nearest storage as in ~/.agents/shared/workflows.py, without writing."
+  (let* ((root (file-name-as-directory (file-truename repository-root)))
+         (home (file-name-as-directory (file-truename "~/")))
+         (limit (if (string-prefix-p home root) home root))
+         (dir root))
+    (unless (and (file-directory-p root) (file-directory-p home))
+      (user-error "Cannot resolve repository or home directory"))
+    (catch 'found
+      (while t
+        ;; A trailing slash would dereference a symlink before inspection.
+        (let* ((path (expand-file-name ".workflows" dir))
+               (attrs (file-attributes path 'integer)))
+          (cond
+           ((eq t (file-attribute-type attrs)) (throw 'found path))
+           ((or attrs (not (file-accessible-directory-p dir)))
+            (user-error "Invalid or inaccessible storage: %s" path))
+           ((equal dir limit) (throw 'found (expand-file-name ".workflows" root)))
+           (t (setq dir (file-name-directory (directory-file-name dir))))))))))
+
+(defun my/task--child (dir name)
+  "Return a direct child without following symbolic links."
+  (let ((path (expand-file-name name dir)))
+    (when (file-symlink-p path)
+      (user-error "Invalid symbolic link: %s" path))
+    path))
 
 (defun my/task--current-key (root)
   (let ((default-directory root)
@@ -39,10 +70,11 @@
 (defun my/task--directory ()
   (let* ((root (my/task--root))
          (key (my/task--current-key root))
-         (dir (expand-file-name (concat ".workflows/tasks/current/" key "/") root)))
+         (storage (my/task--workflows-root root))
+         (dir (seq-reduce #'my/task--child (list "tasks" "current" key) storage)))
     (unless (file-directory-p dir)
       (user-error "Task not downloaded; use g first"))
-    dir))
+    (file-name-as-directory dir)))
 
 (defun my/task--run (key &rest flags)
   (let* ((root (my/task--root))
@@ -105,23 +137,23 @@
   (interactive)
   (let* ((dir (my/task--directory))
          (key (file-name-nondirectory (directory-file-name dir)))
-         (tracker (expand-file-name "tracker/" dir))
+         (tracker (my/task--child dir "tracker"))
          (pattern (concat "\\`\\(?:" (regexp-quote key) "\\|\\["
                           (regexp-quote key) "\\]\\)_.*\\.md\\'"))
          (case-fold-search nil)
          (files (and (file-directory-p tracker)
-                     (directory-files tracker t pattern))))
+                     (directory-files tracker nil pattern))))
     (unless (= (length files) 1)
       (user-error "Expected one Tracker Markdown file; use d to inspect"))
-    (find-file (car files))))
+    (find-file (my/task--child tracker (car files)))))
 
 (defun my/task-open-wiki ()
   (interactive)
-  (let* ((wiki (expand-file-name "wiki/" (my/task--directory)))
+  (let* ((wiki (my/task--child (my/task--directory) "wiki"))
          (files (and (file-directory-p wiki)
                      (directory-files wiki nil "\\.md\\'"))))
     (unless files (user-error "No downloaded Wiki pages"))
-    (find-file (expand-file-name (completing-read "Wiki page: " files nil t) wiki))))
+    (find-file (my/task--child wiki (completing-read "Wiki page: " files nil t)))))
 
 (transient-define-prefix my/task-menu ()
   "Download and browse local Tracker materials without an AI agent."
