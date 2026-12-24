@@ -25,5 +25,9 @@
 (require 'init-packages)
 (require 'init-tasks)
 
+(use-package restclient
+  :ensure t
+  :mode ("\\.http\\'" . restclient-mode))
+
 (provide 'init)
 ;;; init.el ends here
