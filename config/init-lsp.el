@@ -3,12 +3,17 @@
 ;;;; C#
 
 (defun my/csharp-eglot-ensure ()
-  "Start Eglot except for Roslyn-generated metadata sources."
-  (unless (and buffer-file-name
-               (string-prefix-p
-                (expand-file-name "MetadataAsSource/"
-                                  temporary-file-directory)
-                buffer-file-name))
+  "Start Eglot for C# project files, excluding generated metadata."
+  (when (and buffer-file-name
+             (not (file-in-directory-p
+                   buffer-file-name
+                   (expand-file-name "MetadataAsSource/"
+                                     temporary-file-directory)))
+             (locate-dominating-file
+              (file-name-directory buffer-file-name)
+              (lambda (directory)
+                (directory-files directory nil
+                                 "\\.\\(?:csproj\\|sln\\|slnx\\)\\'"))))
     (eglot-ensure)))
 
 (use-package csharp-mode
