@@ -67,18 +67,55 @@
       (user-error "Invalid Tracker key"))
     key))
 
-(defun my/task--directory ()
-  (let* ((root (my/task--root))
-         (key (my/task--current-key root))
-         (storage (my/task--workflows-root root))
-         (dir (seq-reduce #'my/task--child (list "tasks" "current" key) storage)))
-    (unless (file-directory-p dir)
-      (user-error "Task not downloaded; use g first"))
-    (file-name-as-directory dir)))
+(defun my/task--storage-path (path)
+  "Return canonical storage and relative components for local PATH."
+  (let ((case-fold-search nil))
+    (when (string-match "/\\.workflows\\(?:/\\|\\'\\)" path)
+      (let* ((parent (substring path 0 (1+ (match-beginning 0))))
+             (parts (split-string (substring path (match-end 0)) "/" t))
+             (storage (my/task--child (file-truename parent) ".workflows")))
+        (seq-reduce #'my/task--child parts storage)
+        (cons storage parts)))))
 
-(defun my/task--run (key &rest flags)
-  (let* ((root (my/task--root))
-         (python (or (executable-find "python3") (user-error "python3 not found")))
+(defun my/task--buffer-storage ()
+  "Recognize documents and Dired directories even outside a Git tree."
+  (let ((path (or buffer-file-name default-directory)))
+    (unless (file-remote-p path)
+      ;; Check explicit storage components before resolving directory aliases.
+      (or (my/task--storage-path path)
+          (my/task--storage-path (file-truename path))))))
+
+(defun my/task--source-root ()
+  "Require a source buffer before selecting a repository for downloads."
+  (when (or (my/task--buffer-storage)
+            (and (not (file-remote-p default-directory))
+                 (my/task--storage-path (file-truename default-directory))))
+    (user-error "Run downloads from a source project buffer"))
+  (my/task--root))
+
+(defun my/task--directory ()
+  (let ((storage (my/task--buffer-storage))
+        (case-fold-search nil))
+    (if storage
+        (pcase storage
+          (`(,root "tasks" ,(and area (or "current" "archive")) ,key . ,_)
+           (unless (string-match-p "\\`[A-Z]+-[0-9]+\\'" key)
+             (user-error "Invalid task key in path"))
+           (let ((dir (expand-file-name (concat "tasks/" area "/" key) root)))
+             (unless (file-directory-p dir)
+               (user-error "Missing task directory"))
+             (file-name-as-directory dir)))
+          (_ (user-error "Open a task document or directory")))
+      (let* ((root (my/task--root))
+             (key (my/task--current-key root))
+             (dir (seq-reduce #'my/task--child (list "tasks" "current" key)
+                              (my/task--workflows-root root))))
+        (unless (file-directory-p dir)
+          (user-error "Task not downloaded; use g first"))
+        (file-name-as-directory dir)))))
+
+(defun my/task--run (root key &rest flags)
+  (let* ((python (or (executable-find "python3") (user-error "python3 not found")))
          (buffer (get-buffer-create (format "*Tracker %s · %s*" key
                                              (directory-file-name root)))))
     (unless (file-readable-p my/task-fetch-script)
@@ -119,15 +156,18 @@
 
 (defun my/task-fetch ()
   (interactive)
-  (my/task--run (my/task--current-key (my/task--root))))
+  (let ((root (my/task--source-root)))
+    (my/task--run root (my/task--current-key root))))
 
 (defun my/task-refresh ()
   (interactive)
-  (my/task--run (my/task--current-key (my/task--root)) "--refresh"))
+  (let ((root (my/task--source-root)))
+    (my/task--run root (my/task--current-key root) "--refresh")))
 
-(defun my/task-fetch-key (key)
-  (interactive (list (my/task--read-key)))
-  (my/task--run key))
+(defun my/task-fetch-key (&optional key)
+  (interactive)
+  (let ((root (my/task--source-root)))
+    (my/task--run root (or key (my/task--read-key)))))
 
 (defun my/task-browse ()
   (interactive)
