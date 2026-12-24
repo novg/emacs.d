@@ -3,8 +3,9 @@
 ;;;; C#
 
 (defun my/csharp-eglot-ensure ()
-  "Start Eglot for C# project files, excluding generated metadata."
+  "Start Eglot for recognized C# projects, excluding generated metadata."
   (when (and buffer-file-name
+             (project-current nil)
              (not (file-in-directory-p
                    buffer-file-name
                    (expand-file-name "MetadataAsSource/"
