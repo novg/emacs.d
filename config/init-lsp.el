@@ -9,7 +9,12 @@
 
 (with-eval-after-load 'eglot
   (add-to-list 'eglot-server-programs
-               '((csharp-mode csharp-ts-mode) . ("csharp-ls"))))
+               '((csharp-mode csharp-ts-mode)
+                 . ("roslyn-language-server"
+                    "--stdio"
+                    "--autoLoadProjects")))
+  (keymap-set eglot-mode-map "M-g I" #'eglot-find-implementation)
+  (keymap-set eglot-mode-map "M-g t" #'eglot-find-typeDefinition))
 
 ;; Explicit signature/documentation popup, without automatic child frames.
 (use-package eldoc-box
