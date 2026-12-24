@@ -24,15 +24,7 @@
 (require 'init-docs)
 (require 'init-packages)
 (require 'init-tasks)
-
-(use-package restclient
-  :ensure t
-  :mode ("\\.http\\'" . restclient-mode))
-
-
-(use-package grpclient
-  :ensure t
-  :mode ("\\.grpc\\'" . grpclient-mode))
+(require 'init-api)
 
 (provide 'init)
 ;;; init.el ends here
