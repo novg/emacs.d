@@ -38,7 +38,7 @@
   :custom
   (dired-sidebar-theme 'none))
 
-;; Show an explicit Git status immediately before filenames in Dired.
+;; Show an explicit Git status before file icons in Dired.
 (defface my/dired-git-modified-face
   '((t (:inherit warning :weight bold)))
   "Face for modified files in Dired.")
@@ -71,7 +71,7 @@
   (let ((label (if (string= status "??")
                    "?"
                  (string-trim status))))
-    (format "%-2s " label)))
+    (format "%-2s" label)))
 
 (defun my/dired-git-status-entries ()
   "Return Git porcelain status entries for the current Dired directory."
@@ -103,7 +103,7 @@
             (nreverse entries)))))))
 
 (defun my/dired-show-git-status ()
-  "Show a fixed-width Git status column before every filename in Dired."
+  "Show a fixed-width Git status column before file icons in Dired."
   (mapc #'delete-overlay my/dired-git-status-overlays)
   (setq my/dired-git-status-overlays nil)
   (when (derived-mode-p 'dired-mode)
@@ -121,8 +121,11 @@
             (let* ((status (gethash (expand-file-name file) statuses))
                    (label (if status
                               (my/dired-git-status-label status)
-                            "   "))
-                   (overlay (make-overlay (point) (point))))
+                            "  "))
+                   (pos (if (bound-and-true-p nerd-icons-dired-mode)
+                            (max (point-min) (1- (point)))
+                          (point)))
+                   (overlay (make-overlay pos pos)))
               (overlay-put
                overlay 'before-string
                (if status
