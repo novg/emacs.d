@@ -23,7 +23,14 @@
   :ensure t
   :after dired
   :bind (:map dired-mode-map
-              ("TAB" . dired-subtree-toggle)))
+              ("TAB" . dired-subtree-toggle))
+  :config
+  (defun my/dired-subtree-refresh-icons ()
+    "Refresh icons after inserting a subtree when icon mode is active."
+    (when (bound-and-true-p nerd-icons-dired-mode)
+      (nerd-icons-dired--refresh)))
+  (add-hook 'dired-subtree-after-insert-hook
+            #'my/dired-subtree-refresh-icons t))
 
 (use-package dired-sidebar
   :ensure t
