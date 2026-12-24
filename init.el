@@ -29,5 +29,10 @@
   :ensure t
   :mode ("\\.http\\'" . restclient-mode))
 
+
+(use-package grpclient
+  :ensure t
+  :mode ("\\.grpc\\'" . grpclient-mode))
+
 (provide 'init)
 ;;; init.el ends here
