@@ -81,6 +81,11 @@
 (global-hl-line-mode t) ;; Highlight current line
 
 
+;;;; File visiting
+
+;; Resolve symlinks so project roots and LSP connections are shared.
+(setq find-file-visit-truename t)
+
 ;;;; Runtime state
 
 (setq create-lockfiles nil)
