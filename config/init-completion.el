@@ -43,6 +43,9 @@
 
 (use-package consult
   :ensure t
+  :init
+  (setq xref-show-xrefs-function #'consult-xref
+        xref-show-definitions-function #'consult-xref)
   :bind (("C-x b" . consult-buffer)
          ("M-g g" . consult-goto-line)
          ("M-g i" . consult-imenu)
