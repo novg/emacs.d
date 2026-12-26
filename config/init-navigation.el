@@ -53,7 +53,17 @@ move a horizontal divider. Prefer the right or bottom edge."
   (popper-display-control t)
   :config
   (popper-mode 1)
-  (popper-echo-mode 1))
+  (popper-echo-mode 1)
+
+  (defun my/popper-remember-height (&rest _)
+    "Remember the height of the first open popup before toggling."
+    (when-let* ((win (caar popper-open-popup-alist))
+                ((window-live-p win)))
+      (setq popper-window-height
+            (window-total-height win))))
+
+  (advice-add 'popper-toggle :before
+              #'my/popper-remember-height))
 
 (use-package wgrep
   :ensure t
