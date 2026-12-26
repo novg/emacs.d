@@ -38,6 +38,23 @@ move a horizontal divider. Prefer the right or bottom edge."
                 (lambda () (interactive)
                   (my/window-move-edge 1 nil)))
 
+(use-package popper
+  :ensure t
+  :demand t
+  :bind (("C-`"   . popper-toggle)
+         ("M-`"   . popper-cycle)
+         ("C-M-`" . popper-toggle-type))
+  :custom
+  (popper-reference-buffers
+   '("\\*Messages\\*"
+     help-mode
+     helpful-mode
+     compilation-mode))
+  (popper-display-control t)
+  :config
+  (popper-mode 1)
+  (popper-echo-mode 1))
+
 (use-package wgrep
   :ensure t
   :commands (wgrep-change-to-wgrep-mode))
