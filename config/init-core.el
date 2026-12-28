@@ -85,6 +85,13 @@
 ;; Resolve symlinks so project roots and LSP connections are shared.
 (setq find-file-visit-truename t)
 
+;; Apply project-specific editing conventions with the built-in EditorConfig.
+(editorconfig-mode 1)
+
+;; MSBuild project and configuration files are XML.
+(add-to-list 'auto-mode-alist
+             '("\\.\\(?:csproj\\|props\\|targets\\)\\'" . nxml-mode))
+
 ;;;; Runtime state
 
 (setq create-lockfiles nil)
