@@ -18,3 +18,4 @@ ielm-history.eld
 /package-backups/
 /elpa.before-restore-*/
 /.package-restore.*/
+bookmarks
