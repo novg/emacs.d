@@ -82,7 +82,27 @@
   (defun my/corfu-update-uninterruptibly (orig &optional _interruptible)
     "Call ORIG without letting pending input interrupt candidate updates."
     (funcall orig nil))
-  (advice-add 'corfu--update :around #'my/corfu-update-uninterruptibly))
+  (advice-add 'corfu--update :around #'my/corfu-update-uninterruptibly)
+
+  ;; Blamer annotations distort posn-at-point coordinates at end of line.
+  ;; Recheck these internal APIs after updating Corfu or Blamer.
+  (defun my/blamer-before-corfu (&rest _)
+    "Clear Blamer annotation before displaying Corfu."
+    (when (bound-and-true-p blamer-mode)
+      (blamer--clear-overlay)))
+
+  (defun my/blamer-inhibit-during-corfu (orig &rest args)
+    "Suppress Blamer rendering while the Corfu frame is visible."
+    (unless (and (boundp 'corfu--frame)
+                 (frame-live-p corfu--frame)
+                 (frame-visible-p corfu--frame))
+      (apply orig args)))
+
+  (advice-add 'corfu--exhibit :before #'my/blamer-before-corfu)
+
+  (with-eval-after-load 'blamer
+    (advice-add 'blamer--try-render :around
+                #'my/blamer-inhibit-during-corfu)))
 
 (use-package cape
   :ensure t
