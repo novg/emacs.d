@@ -44,6 +44,8 @@
 (use-package consult
   :ensure t
   :init
+  ;; Ensure the lazy-loaded compilation command is interactive.
+  (autoload 'consult-compile-error "consult-compile" nil t)
   (setq xref-show-xrefs-function #'consult-xref
         xref-show-definitions-function #'consult-xref)
   :bind (("C-x b" . consult-buffer)
