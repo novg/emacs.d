@@ -29,7 +29,10 @@
                     "--stdio"
                     "--autoLoadProjects")))
   (keymap-set eglot-mode-map "M-g I" #'eglot-find-implementation)
-  (keymap-set eglot-mode-map "M-g t" #'eglot-find-typeDefinition))
+  (keymap-set eglot-mode-map "M-g t" #'eglot-find-typeDefinition)
+  (keymap-set eglot-mode-map "C-c l a" #'refactor)
+  (keymap-set eglot-mode-map "C-c l r" #'refactor-rename)
+  (keymap-set eglot-mode-map "C-c l f" #'eglot-format))
 
 ;; Explicit signature/documentation popup, without automatic child frames.
 (use-package eldoc-box
