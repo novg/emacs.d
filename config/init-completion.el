@@ -50,6 +50,7 @@
          ("M-g g" . consult-goto-line)
          ("M-g i" . consult-imenu)
          ("M-g e" . consult-compile-error)
+         ("M-g f" . consult-flymake)
          ("M-y" . consult-yank-pop)
          ("C-c s l" . consult-line)
          ("C-c s L" . consult-line-multi)
