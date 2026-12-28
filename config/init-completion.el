@@ -76,7 +76,13 @@
   (corfu-auto-delay 0.2)
   (corfu-auto-prefix 2)
   (corfu-cycle t)
-  :hook (prog-mode . corfu-mode))
+  :hook (prog-mode . corfu-mode)
+  :config
+  ;; Recheck this workaround after updating Corfu since corfu--update is internal.
+  (defun my/corfu-update-uninterruptibly (orig &optional _interruptible)
+    "Call ORIG without letting pending input interrupt candidate updates."
+    (funcall orig nil))
+  (advice-add 'corfu--update :around #'my/corfu-update-uninterruptibly))
 
 (use-package cape
   :ensure t
