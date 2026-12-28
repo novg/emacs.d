@@ -1,7 +1,6 @@
 ;;; init-core.el --- core configuration -*- lexical-binding: t; -*-
 
 (require 'package)
-(require 'project)
 (require 'seq)
 (require 'subr-x)
 
@@ -132,14 +131,33 @@
         ("nongnu" . "https://elpa.nongnu.org/nongnu/")
         ("melpa"  . "https://melpa.org/packages/")))
 
+;; Roslyn requires pull diagnostics; the built-in Eglot in Emacs 30.1
+;; does not support them. Prefer the tested GNU ELPA release or newer.
+(add-to-list 'package-pinned-packages '(eglot . "gnu"))
+
 (package-initialize)
-(unless package-archive-contents
+(unless (and package-archive-contents
+             (package-installed-p 'eglot '(1 27)))
   (package-refresh-contents))
+(unless (package-installed-p 'eglot '(1 27))
+  (let ((candidate (seq-find
+                    (lambda (desc)
+                      (and (equal (package-desc-archive desc) "gnu")
+                           (version-list-<= '(1 27) (package-desc-version desc))))
+                    (cdr (assq 'eglot package-archive-contents))))
+        (package-install-upgrade-built-in t))
+    (unless candidate
+      (error "Eglot 1.27 or newer is required from GNU ELPA"))
+    (package-install candidate 'dont-select)))
+(require 'project)
 (require 'use-package)
 
 (setq custom-file (locate-user-emacs-file "custom.el"))
 (when (file-exists-p custom-file)
   (load custom-file nil 'nomessage))
+
+;; Keep Eglot selected so package-autoremove preserves its dependencies.
+(add-to-list 'package-selected-packages 'eglot)
 
 ;;;; Emacs Server
 
