@@ -10,7 +10,7 @@ Emacs работает полностью на хосте. Никаких `devco
 ```text
 Emacs
 ├── Magit -> host Git / GPG / SSH
-├── Eglot -> host csharp-ls
+├── Eglot -> host roslyn-language-server
 ├── Codex -> host codex -> mise Codex
 ├── Claude Code -> host Claude CLI
 ├── Antigravity (agent-shell) -> agy-proxy acp -> mise agy
@@ -40,12 +40,15 @@ Toolchain и инфраструктуру предоставляет `novg/alma-
 | `config/init-help.el` | Which-key и Helpful |
 | `config/init-diff-hl.el` | Diff-hl и интеграция с Magit |
 | `config/init-markdown.el` | Markdown и mpls |
-| `config/init-navigation.el` | Avy, Expand Region, Ace Window, Wgrep |
+| `config/init-navigation.el` | Avy, Expand Region, Ace Window, Popper, Wgrep |
 | `config/init-keyboard.el` | Штатный reverse-im для русской раскладки |
 | `config/init-editing.el` | Редактирование и рабочие пространства |
 | `config/init-git.el` | Magit |
 | `config/init-blame.el` | Git Blame и ссылки в коммитах |
 | `config/init-terminal.el` | Eat |
+| `config/init-eshell.el` | Eshell и именованные сессии |
+| `config/init-api.el` | HTTP и gRPC клиенты |
+| `config/init-tasks.el` | Загрузка и просмотр материалов Tracker |
 | `config/init-lsp.el` | C# и Eglot |
 | `config/init-agents.el` | Codex, Claude и Agent Shell |
 | `config/init-agent-notifications.el` | Системные уведомления Agent Shell |
@@ -175,7 +178,7 @@ Git-ветки могло устареть. Теперь обновление о
 - Emacs 30+;
 - выполненный `alma-dev/bootstrap.sh`;
 - `~/.local/bin` и mise toolchain, созданные `alma-dev`;
-- `csharp-ls` для C#;
+- `roslyn-language-server` для C#;
 - Codex и Claude Code из того же mise toolchain.
 
 В GUI, TTY и Daemon Emacs ставит существующие каталоги в начало `PATH` и
@@ -217,6 +220,7 @@ Git-ветки могло устареть. Теперь обновление о
 | M-g g | Перейти к строке |
 | M-g i | Символы буфера |
 | M-g e | Ошибки компиляции |
+| M-g f | Диагностика Flymake |
 | M-y | История kill-ring |
 | C-c s r | Ripgrep |
 | C-c s f | Поиск файлов |
@@ -225,6 +229,8 @@ Git-ветки могло устареть. Теперь обновление о
 | C-; | Embark DWIM |
 | C-h f / v / k / x | Helpful |
 | C-c h | Открыть памятку |
+| C-c T | Меню Tracker |
+| C-c E | Меню Eshell |
 | C-c a | Agent Shell |
 | C-c A | Agent Shell Manager |
 | C-c U | Обслуживание пакетов |
@@ -465,15 +471,32 @@ mpls поддерживает Mermaid внутри документа, подс�
 - [Терминал, сборка и тестирование](docs/cheatsheets/terminal.md)
 - [Окна, буферы и вкладки](docs/cheatsheets/windows.md)
 - [Повседневная работа — Dired, справка и оформление](docs/cheatsheets/daily.md)
-- [Markdown — редактирование, оглавление и предпросмотр](docs/cheatsheets/markdown.md)
+- [Eshell — сессии и команды](docs/cheatsheets/eshell.md)
+- [Проекты — project.el](docs/cheatsheets/projects.md)
+- [Tracker — рабочие задачи](docs/cheatsheets/tasks.md)
+- [HTTP и gRPC — API-клиенты](docs/cheatsheets/api.md)
+- [Клавиатура — русская раскладка](docs/cheatsheets/keyboard.md)
+- [Emacs Server, Daemon и Emacs Everywhere](docs/cheatsheets/server.md)
 
 Рекомендуемый порядок обучения: navigation → windows → editing → csharp → daily. Памятки agent-shell и magit описывают основной цикл агентной разработки.
 
-В Emacs нажми `C-c h` (или `M-x my/open-cheatsheet`), выбери памятку через Vertico и нажми `RET`. Новые Markdown-файлы в `docs/cheatsheets/` автоматически появятся в списке после добавления в локальную конфигурацию.
+В Emacs нажми `C-c h` (или `M-x my/open-cheatsheet`), выбери памятку через Vertico и нажми `RET`. Новые Markdown-файлы в `docs/cheatsheets/` автоматически появятся в списке после добавления в локальную конфигурацию. При изменении пользовательских команд и клавиш обновляй соответствующие памятки одновременно с кодом; детали реализации и установки оставляй в README.
 
 ## C#
 
-C# buffers автоматически запускают Eglot с `csharp-ls`.
+C# buffers в распознанном проекте автоматически запускают Eglot с `roslyn-language-server --stdio --autoLoadProjects`. Сгенерированные файлы MetadataAsSource исключены. Для pull diagnostics Roslyn используется Eglot 1.27 или новее из GNU ELPA, а не встроенная версия Emacs 30.1. Установка сервера: `mise use -g 'dotnet:roslyn-language-server[prerelease=true]'`.
+
+| Клавиши | Действие |
+| --- | --- |
+| M-. / M-? / M-, | Определение / ссылки / возврат (Consult Xref для списков) |
+| M-g I / M-g t | Реализации / определение типа |
+| M-g f / C-u M-g f | Диагностика Flymake в буфере / известная в проекте |
+| C-c l a | Refactor / Code Actions |
+| C-c l r | Refactor Rename |
+| C-c l f | Форматирование региона или буфера |
+| C-x p c / M-g e | Сборка проекта / ошибки Compilation Mode |
+
+EditorConfig включён; MSBuild-файлы `.csproj`, `.props`, `.targets` открываются в XML-режиме. Подробнее: [C#](docs/cheatsheets/csharp.md).
 
 `C-S-SPC` (Ctrl+Shift+Space) в буфере Eglot открывает подсказку сигнатур и документации через Eldoc Box. Помести курсор внутри скобок вызова метода. Содержимое зависит от ответа языкового сервера. Всплывающее окно вызывается вручную в графическом Emacs; альтернативная команда — `M-x eldoc-doc-buffer`.
 

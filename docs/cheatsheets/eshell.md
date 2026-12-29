@@ -17,6 +17,19 @@
 | C-c C-c | Interrupt |
 | C-c C-u | Clear input |
 
+## Session menu (C-c E)
+
+| Key | Action |
+| --- | --- |
+| e | Project Eshell |
+| n | Open or reuse a named session in the project root |
+| s | Switch between existing Eshell sessions |
+| a | New additional Eshell |
+| d | Dired |
+| t | Eat terminal |
+
+For example, open a project file, use `C-c E n` and enter `build`; repeat with `diagnostics`, then switch with `C-c E s`. A named session is identified by its project root and name. Existing sessions keep their working directory and history.
+
 History: 10,000 entries, consecutive duplicates ignored, append on save.
 Existing history and aliases stay under the standard Eshell directory.
 Prompt: standard Eshell prompt, including its default nonzero exit status display.
