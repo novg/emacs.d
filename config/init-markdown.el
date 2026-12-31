@@ -36,7 +36,7 @@
     (user-error "Install mpls via mise first"))
   (unless buffer-file-name
     (user-error "Save the Markdown document to a file first"))
-  (if-let ((server (eglot-current-server)))
+  (if-let* ((server (eglot-current-server)))
       (jsonrpc-request server :workspace/executeCommand
                        '(:command "open-preview"))
     (call-interactively #'eglot)))

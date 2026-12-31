@@ -26,7 +26,7 @@
                                    '("~/.local/bin"
                                      "~/.local/share/mise/shims"
                                      "~/.dotnet/tools"))))
-         (path (when-let ((value (getenv "PATH")))
+         (path (when-let* ((value (getenv "PATH")))
                  (split-string value path-separator)))
          (same-dir (lambda (a b)
                      (equal (and a (directory-file-name a))
@@ -44,9 +44,9 @@
 ;; Prototype-render skills use globally installed puppeteer-core. GUI Emacs does
 ;; not necessarily inherit a login shell's NODE_PATH, so derive it from the same
 ;; mise-managed npm that is already on exec-path.
-(when-let ((npm (executable-find "npm")))
+(when-let* ((npm (executable-find "npm")))
   (condition-case nil
-      (when-let ((node-path (car (process-lines npm "root" "-g"))))
+      (when-let* ((node-path (car (process-lines npm "root" "-g"))))
         (setenv "NODE_PATH" node-path))
     (error nil)))
 

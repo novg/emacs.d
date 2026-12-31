@@ -116,7 +116,7 @@
       (save-excursion
         (goto-char (point-min))
         (while (not (eobp))
-          (when-let ((file (dired-get-filename nil t)))
+          (when-let* ((file (dired-get-filename nil t)))
             (dired-move-to-filename)
             (let* ((status (gethash (expand-file-name file) statuses))
                    (label (if status
