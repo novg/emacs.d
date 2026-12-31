@@ -17,10 +17,32 @@
                                  "\\.\\(?:csproj\\|sln\\|slnx\\)\\'"))))
     (eglot-ensure)))
 
+(defun my/csharp-ts-defun-setup ()
+  "Navigate C# definitions rather than local variable declarations."
+  (setq-local treesit-defun-type-regexp
+              (rx string-start
+                  (or "class_declaration"
+                      "struct_declaration"
+                      "interface_declaration"
+                      "record_declaration"
+                      "enum_declaration"
+                      "method_declaration"
+                      "constructor_declaration"
+                      "property_declaration"
+                      "local_function_statement")
+                  string-end)))
+
 (use-package csharp-mode
   :ensure t
   :mode "\\.cs\\'"
-  :hook (csharp-mode . my/csharp-eglot-ensure))
+  :hook ((csharp-mode csharp-ts-mode) . my/csharp-eglot-ensure)
+  :init
+  (require 'treesit)
+  (setf (alist-get 'csharp-mode major-mode-remap-alist)
+        (when (and (treesit-available-p)
+                   (treesit-language-available-p 'c-sharp))
+          'csharp-ts-mode))
+  (add-hook 'csharp-ts-mode-hook #'my/csharp-ts-defun-setup))
 
 (with-eval-after-load 'eglot
   (add-to-list 'eglot-server-programs

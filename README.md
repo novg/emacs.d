@@ -484,6 +484,8 @@ mpls поддерживает Mermaid внутри документа, подс�
 
 ## C#
 
+При запуске Emacs режим для `.cs` выбирается по наличию грамматики Tree-sitter `c-sharp`: `csharp-ts-mode`, если грамматика доступна, иначе `csharp-mode`. Установка грамматики — `M-x treesit-install-language-grammar RET c-sharp RET` (источник должен быть задан в `treesit-language-source-alist`, если его нет в Emacs). После установки перезапусти Emacs. В Tree-sitter-режиме `C-M-a`, `C-M-e` и `C-M-h` работают с определениями, включая методы и классы, а не с локальными объявлениями переменных.
+
 C# buffers в распознанном проекте автоматически запускают Eglot с `roslyn-language-server --stdio --autoLoadProjects`. Сгенерированные файлы MetadataAsSource исключены. Для pull diagnostics Roslyn используется Eglot 1.27 или новее из GNU ELPA, а не встроенная версия Emacs 30.1. Установка сервера: `mise use -g 'dotnet:roslyn-language-server[prerelease=true]'`.
 
 | Клавиши | Действие |
