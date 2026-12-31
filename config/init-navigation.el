@@ -79,6 +79,35 @@ move a horizontal divider. Prefer the right or bottom edge."
           speedbar-window-default-width 35
           speedbar-window-max-width 60
           speedbar-window-dedicated-window t))
+  ;; Temporary Emacs 31.1 workaround: the upstream regexp matches a bare
+  ;; hyphen instead of the expanded file marker "[-]", so visiting a tag
+  ;; opens its directory instead of the file. Remove when fixed upstream.
+  (when (string= emacs-version "31.1")
+    (defun speedbar-files-line-directory (&optional depth)
+      "Retrieve the file or directory associated with the current line."
+      (save-excursion
+        (save-match-data
+          (unless depth
+            (beginning-of-line)
+            (looking-at "^\\([0-9]+\\):")
+            (setq depth (string-to-number (match-string 1))))
+          (let ((directory nil))
+            (setq depth (1- depth))
+            (while (/= depth -1)
+              (unless (re-search-backward (format "^%d:" depth) nil t)
+                (error "Error building filename of tag"))
+              (cond
+               ((looking-at "[0-9]+:\\s-*<->\\s-+\\([^\n]+\\)")
+                (setq directory (concat (speedbar-line-text)
+                                        "/" directory)))
+               ((looking-at "[0-9]+:\\s-*\\[-\\]\\s-+\\([^\n]+\\)")
+                (setq directory (speedbar-line-text))))
+              (setq depth (1- depth)))
+            (when (and directory
+                       (string-match (concat speedbar-indicator-regex "$")
+                                     directory))
+              (setq directory (substring directory 0 (match-beginning 0))))
+            (concat default-directory directory))))))
   (speedbar-add-supported-extension ".cs"))
 
 (use-package wgrep
