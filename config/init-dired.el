@@ -138,6 +138,18 @@
 (add-hook 'dired-after-readin-hook #'my/dired-show-git-status t)
 (add-hook 'dired-mode-hook #'my/dired-show-git-status t)
 
+(defun my/dired-sidebar-refresh-git-status ()
+  "Refresh Git status overlays after changing a sidebar subtree."
+  (when (derived-mode-p 'dired-sidebar-mode)
+    (my/dired-show-git-status)))
+
+;; Rebuild Git overlays after subtree changes, following icon refresh.
+(with-eval-after-load 'dired-subtree
+  (add-hook 'dired-subtree-after-insert-hook
+            #'my/dired-sidebar-refresh-git-status t)
+  (add-hook 'dired-subtree-after-remove-hook
+            #'my/dired-sidebar-refresh-git-status t))
+
 (defun my/dired-refresh-git-status-after-save ()
   "Refresh Git markers in local Dired buffers for the saved file's repository."
   (when (and buffer-file-name (not (file-remote-p buffer-file-name)))
