@@ -108,6 +108,8 @@ move a horizontal divider. Prefer the right or bottom edge."
                                      directory))
               (setq directory (substring directory 0 (match-beginning 0))))
             (concat default-directory directory))))))
+  (define-key speedbar-mode-map (kbd "m")
+              #'speedbar-change-initial-expansion-list)
   (speedbar-add-supported-extension ".cs"))
 
 (use-package wgrep
