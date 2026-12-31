@@ -40,7 +40,22 @@
 (advice-add 'tooltip-show :around #'my/ui-show-pgtk-tooltip)
 
 (use-package nerd-icons
-  :ensure t)
+  :ensure t
+  :config
+  ;; Distinguish .NET project and build files from source code.
+  (dolist (extension '("csproj" "fsproj" "vbproj"))
+    (setf (alist-get extension nerd-icons-extension-icon-alist
+                     nil nil #'equal)
+          '(nerd-icons-mdicon "nf-md-dot_net" :face nerd-icons-purple)))
+  (dolist (extension '("sln" "slnx" "slnf"))
+    (setf (alist-get extension nerd-icons-extension-icon-alist
+                     nil nil #'equal)
+          '(nerd-icons-mdicon "nf-md-microsoft_visual_studio"
+                             :face nerd-icons-purple)))
+  (dolist (extension '("props" "targets"))
+    (setf (alist-get extension nerd-icons-extension-icon-alist
+                     nil nil #'equal)
+          '(nerd-icons-faicon "nf-fa-file_code_o" :face nerd-icons-lorange))))
 
 (use-package nerd-icons-completion
   :ensure t
