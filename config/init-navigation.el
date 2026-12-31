@@ -65,6 +65,22 @@ move a horizontal divider. Prefer the right or bottom edge."
   (advice-add 'popper-toggle :before
               #'my/popper-remember-height))
 
+;; Built-in Speedbar; keep the existing Dired Sidebar independent.
+(use-package speedbar
+  :ensure nil
+  :commands (speedbar speedbar-get-focus)
+  :config
+  (setq speedbar-show-unknown-files t
+        speedbar-use-images nil)
+  ;; Side-window support was added in Emacs 31.1.
+  (when (boundp 'speedbar-prefer-window)
+    (setq speedbar-prefer-window t
+          speedbar-window-side 'left
+          speedbar-window-default-width 35
+          speedbar-window-max-width 60
+          speedbar-window-dedicated-window t))
+  (speedbar-add-supported-extension ".cs"))
+
 (use-package wgrep
   :ensure t
   :commands (wgrep-change-to-wgrep-mode))
